@@ -1,0 +1,117 @@
+"use client";
+
+import { ULTIMATE_OPTIONS } from "@/game/cards";
+import { PlayerId } from "@/game/types";
+import { Play } from "lucide-react";
+import { useState } from "react";
+import { SpecialCardPreview } from "./CardView";
+import { DiceRoll } from "./DiceRoll";
+
+interface StartScreenProps {
+  onStartGame: (config: {
+    firstPlayer: PlayerId;
+    humanUltimateId: string;
+    aiUltimateId: string;
+  }) => void;
+}
+
+export function StartScreen({ onStartGame }: StartScreenProps) {
+  const [selectedUltimate, setSelectedUltimate] = useState<string>(
+    ULTIMATE_OPTIONS[0].id
+  );
+  const [rolling, setRolling] = useState(false);
+  const [humanRoll, setHumanRoll] = useState<number | null>(null);
+  const [aiRoll, setAiRoll] = useState<number | null>(null);
+  const [winner, setWinner] = useState<PlayerId | null>(null);
+
+  const handleRollDice = () => {
+    if (rolling) return;
+    setRolling(true);
+    setWinner(null);
+
+    let ticks = 0;
+    const interval = setInterval(() => {
+      ticks++;
+      setHumanRoll(Math.floor(Math.random() * 6) + 1);
+      setAiRoll(Math.floor(Math.random() * 6) + 1);
+
+      if (ticks >= 10) {
+        clearInterval(interval);
+        let h = Math.floor(Math.random() * 6) + 1;
+        let a = Math.floor(Math.random() * 6) + 1;
+        while (h === a) {
+          a = Math.floor(Math.random() * 6) + 1;
+        }
+        setHumanRoll(h);
+        setAiRoll(a);
+        setWinner(h > a ? "human" : "ai");
+        setRolling(false);
+      }
+    }, 85);
+  };
+
+  const handleLaunch = () => {
+    if (!winner) return;
+    const aiUltimate =
+      ULTIMATE_OPTIONS[Math.floor(Math.random() * ULTIMATE_OPTIONS.length)].id;
+    onStartGame({
+      firstPlayer: winner,
+      humanUltimateId: selectedUltimate,
+      aiUltimateId: aiUltimate,
+    });
+  };
+
+  return (
+    <div className="mx-auto flex min-h-screen max-w-4xl flex-col justify-center gap-5 px-4 py-8 sm:px-6">
+      {/* Título limpio */}
+      <header className="text-center">
+        <h1 className="font-display text-5xl font-extrabold tracking-tight sm:text-6xl">
+          <span className="text-gradient">DestLanes</span>
+        </h1>
+        <p className="mt-2 text-sm text-slate-400">
+          Tablero 5×2 · 1vIA
+        </p>
+      </header>
+
+      {/* Paso 1: Elegir Ultimate */}
+      <section className="cosmic-card p-5">
+        <h2 className="mb-3.5 font-display text-sm font-bold uppercase tracking-wider text-slate-200">
+          1. Elige tu Ultimate
+        </h2>
+
+        <div className="grid gap-3 md:grid-cols-3">
+          {ULTIMATE_OPTIONS.map((ult) => (
+            <SpecialCardPreview
+              key={ult.id}
+              card={ult}
+              selected={selectedUltimate === ult.id}
+              onClick={() => setSelectedUltimate(ult.id)}
+            />
+          ))}
+        </div>
+      </section>
+
+      {/* Paso 2: Dado inicial */}
+      <DiceRoll
+        rolling={rolling}
+        humanRoll={humanRoll}
+        aiRoll={aiRoll}
+        winner={winner}
+        onRoll={handleRollDice}
+      />
+
+      {/* CTA */}
+      <div className="mt-1 flex justify-center">
+        <button
+          type="button"
+          disabled={!winner || rolling}
+          onClick={handleLaunch}
+          className="btn-cosmic inline-flex cursor-pointer items-center gap-2 rounded-2xl px-8 py-3.5 font-display text-sm font-extrabold uppercase tracking-wider disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none disabled:hover:transform-none"
+        >
+          <Play className="h-4 w-4 fill-white" />
+          Jugar
+        </button>
+      </div>
+    </div>
+  );
+}
