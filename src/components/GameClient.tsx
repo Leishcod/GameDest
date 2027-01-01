@@ -1,15 +1,19 @@
 "use client";
 
 import { chooseNextAIAction } from "@/game/ai";
+import { getCardDefinition } from "@/game/cards";
 import { GAME_CONSTANTS } from "@/game/constants";
 import {
   applyGameAction,
   createInitialGameState,
+  getOpponent,
   getValidDropTargets,
+  isLaneEnvironment,
 } from "@/game/engine";
 import {
   BoardUnit,
   ConjurationChoice,
+  GameAction,
   GameState,
   LaneIndex,
   LogTone,
@@ -33,6 +37,7 @@ import { ConjurationModal } from "./ConjurationModal";
 import { Hand } from "./Hand";
 import { HealthBar } from "./HealthBar";
 import { StartScreen } from "./StartScreen";
+import { ActiveTrickVfx } from "./TrickVfx";
 
 interface MatchConfig {
   firstPlayer: PlayerId;
@@ -68,12 +73,164 @@ export function GameClient() {
   const [dyingUnits, setDyingUnits] = useState<Record<string, DyingUnitGhost>>(
     {}
   );
+  const [bouncedUnits, setBouncedUnits] = useState<Record<string, BoardUnit>>(
+    {}
+  );
+  const [deployingUnits, setDeployingUnits] = useState<Record<string, boolean>>(
+    {}
+  );
+  const [dashedUnits, setDashedUnits] = useState<Record<string, boolean>>({});
+  const [bonusAttackSlots, setBonusAttackSlots] = useState<
+    Record<string, "up" | "down">
+  >({});
   const [damagePopups, setDamagePopups] = useState<Record<string, number>>({});
+  const [activeVfx, setActiveVfx] = useState<ActiveTrickVfx[]>([]);
+
+  const bouncedKeysRef = useRef<Set<string>>(new Set());
+  const vfxIdRef = useRef(1);
 
   const prevBoardRef = useRef<Record<PlayerId, (BoardUnit | null)[]>>({
     human: [null, null, null, null, null],
     ai: [null, null, null, null, null],
   });
+
+  const spawnVfx = (
+    items: Array<Omit<ActiveTrickVfx, "id">>,
+    duration = 780
+  ) => {
+    const created: ActiveTrickVfx[] = items.map((item) => ({
+      ...item,
+      id: `vfx_${vfxIdRef.current++}`,
+    }));
+    setActiveVfx((prev) => [...prev, ...created]);
+    const ids = new Set(created.map((c) => c.id));
+    setTimeout(() => {
+      setActiveVfx((prev) => prev.filter((v) => !ids.has(v.id)));
+    }, duration);
+  };
+
+  const triggerPlayVisuals = (currentState: GameState, action: GameAction) => {
+    if (action.type !== "PLAY_CARD") return;
+    const player = currentState.players[action.playerId];
+    const cardInst = player.hand.find((c) => c.instanceId === action.instanceId);
+    if (!cardInst) return;
+    const def = getCardDefinition(cardInst.cardId);
+
+    // Efectos especiales al desplegar un personaje
+    if (def.type === "PERSONAJE" && action.target?.lane !== undefined) {
+      const lane = action.target.lane;
+      const slotKey = `${action.playerId}_${lane}`;
+      const dir = action.playerId === "human" ? "up" : "down";
+
+      if (def.id === "asesin") {
+        setBonusAttackSlots((prev) => ({ ...prev, [slotKey]: dir }));
+        setTimeout(() => {
+          setBonusAttackSlots((prev) => {
+            const c = { ...prev };
+            delete c[slotKey];
+            return c;
+          });
+        }, 680);
+      } else if (
+        def.id === "medico_calmante" &&
+        isLaneEnvironment(currentState, lane)
+      ) {
+        const heals: Array<Omit<ActiveTrickVfx, "id">> = [
+          { cardId: "heal_wave", owner: action.playerId, lane },
+        ];
+        currentState.board[action.playerId].forEach((u, idx) => {
+          if (u) {
+            heals.push({
+              cardId: "heal_wave",
+              owner: action.playerId,
+              lane: idx as LaneIndex,
+            });
+          }
+        });
+        spawnVfx(heals, 750);
+      }
+      return;
+    }
+
+    // Animaciones de los 9 Trucos
+    if (def.type === "TRUCO" && def.subcategory !== "ENTORNO") {
+      const t = action.target;
+      const opponent = getOpponent(action.playerId);
+
+      if (def.id === "sobrecarga") {
+        spawnVfx([{ cardId: "sobrecarga" }], 850);
+      } else if (def.id === "meteoro" && t?.lane !== undefined) {
+        const lanes = [t.lane - 1, t.lane, t.lane + 1].filter(
+          (l): l is LaneIndex => l >= 0 && l < GAME_CONSTANTS.BOARD_COLUMNS
+        );
+        spawnVfx(
+          lanes.map((l) => ({ cardId: "meteoro", owner: opponent, lane: l })),
+          800
+        );
+      } else if (
+        def.id === "trampolin" &&
+        t?.owner !== undefined &&
+        t.lane !== undefined
+      ) {
+        const key = `${t.owner}_${t.lane}`;
+        const unit = currentState.board[t.owner][t.lane];
+        spawnVfx([{ cardId: "trampolin", owner: t.owner, lane: t.lane }], 820);
+        if (unit) {
+          bouncedKeysRef.current.add(key);
+          setBouncedUnits((prev) => ({ ...prev, [key]: unit }));
+          setTimeout(() => {
+            bouncedKeysRef.current.delete(key);
+            setBouncedUnits((prev) => {
+              const c = { ...prev };
+              delete c[key];
+              return c;
+            });
+          }, 800);
+        }
+      } else if (
+        def.id === "adrenalina" &&
+        t?.owner !== undefined &&
+        t.lane !== undefined
+      ) {
+        const slotKey = `${t.owner}_${t.lane}`;
+        const dir = t.owner === "human" ? "up" : "down";
+        spawnVfx([{ cardId: "adrenalina", owner: t.owner, lane: t.lane }], 760);
+        setBonusAttackSlots((prev) => ({ ...prev, [slotKey]: dir }));
+        setTimeout(() => {
+          setBonusAttackSlots((prev) => {
+            const c = { ...prev };
+            delete c[slotKey];
+            return c;
+          });
+        }, 700);
+      } else if (
+        def.id === "furtivador" &&
+        t?.owner !== undefined &&
+        t.lane !== undefined
+      ) {
+        const movingUnit = currentState.board[t.owner][t.lane];
+        spawnVfx([{ cardId: "furtivador", owner: t.owner, lane: t.lane }], 780);
+        if (movingUnit) {
+          setDashedUnits((prev) => ({ ...prev, [movingUnit.instanceId]: true }));
+          setTimeout(() => {
+            setDashedUnits((prev) => {
+              const c = { ...prev };
+              delete c[movingUnit.instanceId];
+              return c;
+            });
+          }, 500);
+        }
+      } else if (def.id === "hierrizar") {
+        const targetLane = t?.lane ?? 2;
+        spawnVfx(
+          [{ cardId: "hierrizar", owner: action.playerId, lane: targetLane }],
+          780
+        );
+      } else if (t?.owner !== undefined && t.lane !== undefined) {
+        spawnVfx([{ cardId: def.id, owner: t.owner, lane: t.lane }], 760);
+      }
+    }
+  };
 
   const prevHpRef = useRef<{ human: number; ai: number }>({
     human: GAME_CONSTANTS.INITIAL_HP,
@@ -118,6 +275,7 @@ export function GameClient() {
     const prevBoard = prevBoardRef.current;
     const newDeaths: Record<string, DyingUnitGhost> = {};
     const newHits: Record<string, number> = {};
+    const newDeploys: Record<string, boolean> = {};
 
     for (const pid of ["human", "ai"] as PlayerId[]) {
       for (let lane = 0; lane < GAME_CONSTANTS.BOARD_COLUMNS; lane++) {
@@ -125,12 +283,22 @@ export function GameClient() {
         const currUnit = state.board[pid][lane];
         const key = `${pid}_${lane}`;
 
+        if (!prevUnit && currUnit) {
+          // Nueva unidad desplegada (no movida desde otro carril)
+          const existedBefore = prevBoard[pid].some(
+            (u) => u && u.instanceId === currUnit.instanceId
+          );
+          if (!existedBefore) {
+            newDeploys[currUnit.instanceId] = true;
+          }
+        }
+
         if (prevUnit && !currUnit) {
-          // Verificar que no fue movida por Furtivador a otro carril
           const movedElsewhere = state.board[pid].some(
             (u) => u && u.instanceId === prevUnit.instanceId
           );
-          if (!movedElsewhere) {
+          const wasBounced = bouncedKeysRef.current.has(key);
+          if (!movedElsewhere && !wasBounced) {
             newDeaths[key] = {
               unit: prevUnit,
               damageTaken: Math.max(1, prevUnit.health),
@@ -152,8 +320,20 @@ export function GameClient() {
       ai: state.board.ai.map((u) => (u ? { ...u } : null)),
     };
 
+    const deployIds = Object.keys(newDeploys);
     const deathKeys = Object.keys(newDeaths);
     const hitKeys = Object.keys(newHits);
+
+    if (deployIds.length > 0) {
+      setDeployingUnits((prev) => ({ ...prev, ...newDeploys }));
+      setTimeout(() => {
+        setDeployingUnits((prev) => {
+          const copy = { ...prev };
+          for (const id of deployIds) delete copy[id];
+          return copy;
+        });
+      }, 650);
+    }
 
     if (deathKeys.length > 0) {
       setDyingUnits((prev) => ({ ...prev, ...newDeaths }));
@@ -163,7 +343,7 @@ export function GameClient() {
           for (const k of deathKeys) delete copy[k];
           return copy;
         });
-      }, 560);
+      }, 1150);
     }
 
     if (hitKeys.length > 0) {
@@ -229,6 +409,7 @@ export function GameClient() {
       const timer = setTimeout(() => {
         const action = chooseNextAIAction(state);
         if (action) {
+          triggerPlayVisuals(state, action);
           setState((prev) => (prev ? applyGameAction(prev, action) : prev));
         }
       }, 750);
@@ -286,8 +467,8 @@ export function GameClient() {
           setState((prev) =>
             prev ? applyGameAction(prev, { type: "STEP_COMBAT" }) : prev
           );
-        }, 480);
-      }, 520);
+        }, 650);
+      }, 500);
 
       return () => {
         clearTimeout(lungeTimer);
@@ -331,16 +512,17 @@ export function GameClient() {
       }
     }
 
-    setState((prev) =>
-      prev
-        ? applyGameAction(prev, {
-            type: "PLAY_CARD",
-            playerId: "human",
-            instanceId,
-            target,
-          })
-        : prev
-    );
+    const action: GameAction = {
+      type: "PLAY_CARD",
+      playerId: "human",
+      instanceId,
+      target,
+    };
+    if (state) {
+      triggerPlayVisuals(state, action);
+    }
+
+    setState((prev) => (prev ? applyGameAction(prev, action) : prev));
     setDraggedCardId(null);
     setPendingMove(null);
   };
@@ -471,7 +653,12 @@ export function GameClient() {
             combatAnim={combatAnim}
             pendingMove={pendingMove}
             dyingUnits={dyingUnits}
+            bouncedUnits={bouncedUnits}
+            deployingUnits={deployingUnits}
+            dashedUnits={dashedUnits}
+            bonusAttackSlots={bonusAttackSlots}
             damagePopups={damagePopups}
+            activeVfx={activeVfx}
             onDropPlay={handlePlayCard}
             onSelectMoveDestination={handleSelectMoveDestination}
             onInspectUnit={(unit, effectiveAttack, effectiveHealth) =>

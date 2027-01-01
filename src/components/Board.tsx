@@ -23,6 +23,12 @@ import {
   Sparkles,
 } from "lucide-react";
 import { BoardUnitCard } from "./CardView";
+import { EnvironmentBackdrop } from "./EnvironmentBackdrop";
+import {
+  ActiveTrickVfx,
+  CenterBoardTrickVfx,
+  SlotTrickVfx,
+} from "./TrickVfx";
 
 export interface CombatAnimState {
   lane: LaneIndex;
@@ -47,7 +53,12 @@ interface BoardProps {
   combatAnim: CombatAnimState | null;
   pendingMove: PendingMoveState | null;
   dyingUnits: Record<string, DyingUnitGhost>;
+  bouncedUnits: Record<string, BoardUnit>;
+  deployingUnits: Record<string, boolean>;
+  dashedUnits: Record<string, boolean>;
+  bonusAttackSlots: Record<string, "up" | "down">;
   damagePopups: Record<string, number>;
+  activeVfx: ActiveTrickVfx[];
   onDropPlay: (instanceId: string, target?: PlayTarget) => void;
   onSelectMoveDestination: (destLane: LaneIndex) => void;
   onInspectUnit: (
@@ -122,7 +133,12 @@ export function Board({
   combatAnim,
   pendingMove,
   dyingUnits,
+  bouncedUnits,
+  deployingUnits,
+  dashedUnits,
+  bonusAttackSlots,
   damagePopups,
+  activeVfx,
   onDropPlay,
   onSelectMoveDestination,
   onInspectUnit,
@@ -204,6 +220,13 @@ export function Board({
     >
       <div className="cosmic-grid opacity-45" aria-hidden="true" />
 
+      {/* VFX globales centrados en medio del mapa (ej. Sobrecarga 🔄) */}
+      {activeVfx
+        .filter((v) => v.lane === undefined)
+        .map((v) => (
+          <CenterBoardTrickVfx key={v.id} cardId={v.cardId} />
+        ))}
+
       {isGlobalTrickActive && (
         <div className="pointer-events-none absolute inset-x-0 top-2.5 z-20 flex justify-center">
           <span className="rounded-full bg-gradient-to-r from-[#6c5ce7] via-[#c084fc] to-[#38bdf8] px-3.5 py-1 font-display text-xs font-bold text-white shadow-lg">
@@ -258,7 +281,7 @@ export function Board({
                   if (droppedId) onDropPlay(droppedId, { lane });
                 }
               }}
-              className={`flex flex-col rounded-xl border p-2.5 backdrop-blur-md transition-[box-shadow,border-color] duration-200 ${laneBg} ${
+              className={`relative flex flex-col overflow-hidden rounded-xl border p-2.5 backdrop-blur-md transition-[box-shadow,border-color] duration-200 ${laneBg} ${
                 isCombatLane
                   ? "ring-2 ring-amber-400 shadow-[0_0_28px_rgba(251,191,36,0.38)]"
                   : ""
@@ -268,8 +291,11 @@ export function Board({
                   : ""
               }`}
             >
+              {/* Escenario visual del Entorno colocado en Col. 2, 3 o 4 */}
+              {activeEnv && <EnvironmentBackdrop cardId={activeEnv.cardId} />}
+
               {/* Encabezado limpio con dueño del entorno */}
-              <div className="mb-2 flex items-center justify-between gap-1 px-0.5 text-[11px]">
+              <div className="relative z-10 mb-2 flex items-center justify-between gap-1 px-0.5 text-[11px]">
                 {isVolcano ? (
                   <>
                     <span className="inline-flex items-center gap-1 font-display font-extrabold text-orange-200">
@@ -329,12 +355,18 @@ export function Board({
               <div
                 onDragOver={(e) => handleDragOver(e, "ai", lane)}
                 onDrop={(e) => handleDrop(e, "ai", lane)}
-                className={`relative flex min-h-[148px] flex-1 items-center justify-center gap-1 rounded-xl p-1 transition-[border-color,background-color] duration-150 ${
+                className={`relative z-10 flex min-h-[148px] flex-1 items-center justify-center gap-1 rounded-xl p-1 transition-[border-color,background-color] duration-150 ${
                   aiSlotValid && !isGlobalTrickActive
                     ? "border border-dashed border-rose-400 bg-rose-500/20"
-                    : "bg-[#07070e]/25"
+                    : "bg-[#07070e]/20"
                 }`}
               >
+                {activeVfx
+                  .filter((v) => v.owner === "ai" && v.lane === lane)
+                  .map((v) => (
+                    <SlotTrickVfx key={v.id} cardId={v.cardId} />
+                  ))}
+
                 {aiUnit ? (
                   <>
                     <BoardUnitCard
@@ -344,8 +376,11 @@ export function Board({
                       effectiveHealth={getEffectiveHealth(state, aiUnit)}
                       isTargeted={aiSlotValid && !isGlobalTrickActive}
                       isCombatActive={isCombatLane}
+                      isDeploying={Boolean(deployingUnits[aiUnit.instanceId])}
+                      isDashIn={Boolean(dashedUnits[aiUnit.instanceId])}
                       attackDirection={
-                        isAnimLane && combatAnim?.aiAttacking ? "down" : null
+                        bonusAttackSlots[`ai_${lane}`] ??
+                        (isAnimLane && combatAnim?.aiAttacking ? "down" : null)
                       }
                       damagePopup={damagePopups[`ai_${lane}`] ?? null}
                       onInspect={() =>
@@ -358,6 +393,12 @@ export function Board({
                     />
                     {isLake && <LakeCounter count={aiUnit.lakeHealCount} />}
                   </>
+                ) : bouncedUnits[`ai_${lane}`] ? (
+                  <BoardUnitCard
+                    key={`bounce_${bouncedUnits[`ai_${lane}`].instanceId}`}
+                    unit={bouncedUnits[`ai_${lane}`]}
+                    isBouncing
+                  />
                 ) : dyingUnits[`ai_${lane}`] ? (
                   <BoardUnitCard
                     key={`dead_${dyingUnits[`ai_${lane}`].unit.instanceId}`}
@@ -369,7 +410,7 @@ export function Board({
               </div>
 
               {/* Separador central con destello de impacto en combate */}
-              <div className="relative my-1.5 flex items-center justify-center">
+              <div className="relative z-10 my-1.5 flex items-center justify-center">
                 <div
                   className={`h-px w-full ${
                     isCombatLane ? "bg-amber-400/80" : "bg-white/10"
@@ -390,14 +431,20 @@ export function Board({
                     onSelectMoveDestination(lane);
                   }
                 }}
-                className={`relative flex min-h-[148px] flex-1 items-center justify-center gap-1 rounded-xl p-1 transition-[border-color,background-color,box-shadow] duration-150 ${
+                className={`relative z-10 flex min-h-[148px] flex-1 items-center justify-center gap-1 rounded-xl p-1 transition-[border-color,background-color,box-shadow] duration-150 ${
                   isMoveDest
                     ? "cursor-pointer border border-dashed border-[#c084fc] bg-[#6c5ce7]/20 shadow-[inset_0_0_20px_rgba(192,132,252,0.28)]"
                     : humanSlotValid && !isGlobalTrickActive
                       ? "border border-dashed border-[#38bdf8] bg-[#38bdf8]/15 shadow-[inset_0_0_18px_rgba(56,189,248,0.2)]"
-                      : "bg-[#07070e]/25"
+                      : "bg-[#07070e]/20"
                 }`}
               >
+                {activeVfx
+                  .filter((v) => v.owner === "human" && v.lane === lane)
+                  .map((v) => (
+                    <SlotTrickVfx key={v.id} cardId={v.cardId} />
+                  ))}
+
                 {humanUnit ? (
                   <>
                     <BoardUnitCard
@@ -410,8 +457,11 @@ export function Board({
                         pendingMove?.fromLane === lane
                       }
                       isCombatActive={isCombatLane}
+                      isDeploying={Boolean(deployingUnits[humanUnit.instanceId])}
+                      isDashIn={Boolean(dashedUnits[humanUnit.instanceId])}
                       attackDirection={
-                        isAnimLane && combatAnim?.humanAttacking ? "up" : null
+                        bonusAttackSlots[`human_${lane}`] ??
+                        (isAnimLane && combatAnim?.humanAttacking ? "up" : null)
                       }
                       damagePopup={damagePopups[`human_${lane}`] ?? null}
                       onInspect={() =>
@@ -424,6 +474,12 @@ export function Board({
                     />
                     {isLake && <LakeCounter count={humanUnit.lakeHealCount} />}
                   </>
+                ) : bouncedUnits[`human_${lane}`] ? (
+                  <BoardUnitCard
+                    key={`bounce_${bouncedUnits[`human_${lane}`].instanceId}`}
+                    unit={bouncedUnits[`human_${lane}`]}
+                    isBouncing
+                  />
                 ) : dyingUnits[`human_${lane}`] ? (
                   <BoardUnitCard
                     key={`dead_${dyingUnits[`human_${lane}`].unit.instanceId}`}

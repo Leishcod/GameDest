@@ -9,7 +9,16 @@ import {
   CardInstance,
 } from "@/game/types";
 import { Heart, Shield, Snowflake, Swords, Zap } from "lucide-react";
-import { CharacterSprite } from "./CharacterSprite";
+import { CharacterSprite, SpriteAnimState } from "./CharacterSprite";
+
+const PROJECTILE_COLOR: Record<CardAccent, string> = {
+  amber: "from-amber-300 via-orange-500 to-transparent shadow-[0_0_16px_rgba(249,115,22,0.9)]",
+  crimson: "from-rose-300 via-rose-500 to-transparent shadow-[0_0_16px_rgba(244,63,94,0.9)]",
+  cyan: "from-cyan-200 via-sky-400 to-transparent shadow-[0_0_16px_rgba(56,189,248,0.9)]",
+  emerald: "from-emerald-200 via-emerald-400 to-transparent shadow-[0_0_16px_rgba(16,185,129,0.9)]",
+  violet: "from-fuchsia-200 via-[#a855f7] to-transparent shadow-[0_0_16px_rgba(168,85,247,0.9)]",
+  slate: "from-white via-cyan-300 to-transparent shadow-[0_0_14px_rgba(56,189,248,0.8)]",
+};
 
 const FLOATING_UNITS = new Set([
   "flyer",
@@ -179,14 +188,13 @@ interface BoardUnitCardProps {
   isCombatActive?: boolean;
   attackDirection?: "up" | "down" | null;
   damagePopup?: number | null;
+  isDeploying?: boolean;
   isDying?: boolean;
+  isBouncing?: boolean;
+  isDashIn?: boolean;
   onInspect?: () => void;
 }
 
-/**
- * Personaje libre en el tablero (SIN marco de carta, estilo PvZ Heroes),
- * con sombra en el suelo, animación idle/flotar, embestida de ataque y muerte en tiempo real.
- */
 export function BoardUnitCard({
   unit,
   effectiveAttack,
@@ -195,7 +203,10 @@ export function BoardUnitCard({
   isCombatActive = false,
   attackDirection = null,
   damagePopup = null,
+  isDeploying = false,
   isDying = false,
+  isBouncing = false,
+  isDashIn = false,
   onInspect,
 }: BoardUnitCardProps) {
   const shownAttack = effectiveAttack ?? unit.attack;
@@ -207,22 +218,34 @@ export function BoardUnitCard({
 
   const isFloater = FLOATING_UNITS.has(unit.cardId);
 
-  const outerAnimClass = isDying
-    ? "animate-unit-death pointer-events-none"
-    : attackDirection === "up"
-      ? "animate-attack-up"
-      : attackDirection === "down"
-        ? "animate-attack-down"
-        : damagePopup
-          ? "animate-hit-shake"
-          : "animate-card-deploy";
+  const outerAnimClass = isBouncing
+    ? "animate-trampoline-launch pointer-events-none"
+    : isDying
+      ? "animate-unit-death pointer-events-none"
+      : attackDirection === "up"
+        ? "animate-attack-up"
+        : attackDirection === "down"
+          ? "animate-attack-down"
+          : isDashIn
+            ? "animate-dash-in"
+            : damagePopup
+              ? "animate-hit-shake"
+              : "animate-card-deploy";
 
   const idleClass =
-    unit.frozen || isDying || attackDirection
+    unit.frozen || isDying || isBouncing || isDeploying || attackDirection
       ? ""
       : isFloater
         ? "animate-unit-float"
         : "animate-unit-idle";
+
+  const spriteState: SpriteAnimState = isDying
+    ? "dead"
+    : attackDirection
+      ? "attacking"
+      : isDeploying
+        ? "deploy"
+        : "idle";
 
   return (
     <div
@@ -234,6 +257,38 @@ export function BoardUnitCard({
       }}
       className={`relative flex h-full w-full max-w-[132px] cursor-pointer flex-col items-center justify-end pb-1 select-none ${outerAnimClass}`}
     >
+      {/* Proyectil / ráfaga de energía lanzada al atacar */}
+      {attackDirection && (
+        <div
+          className={`pointer-events-none absolute z-30 h-8 w-3.5 rounded-full bg-gradient-to-b ${
+            PROJECTILE_COLOR[unit.accentColor]
+          } ${
+            attackDirection === "up"
+              ? "top-4 animate-projectile-up"
+              : "bottom-4 animate-projectile-down rotate-180"
+          }`}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Partículas de desintegración tras caer al suelo */}
+      {isDying && (
+        <div
+          className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center gap-3"
+          aria-hidden="true"
+        >
+          <span className="animate-disintegrate-spark h-2 w-2 rounded-full bg-cyan-300 shadow-[0_0_8px_#38bdf8]" />
+          <span
+            style={{ animationDelay: "70ms" }}
+            className="animate-disintegrate-spark h-2.5 w-2.5 rounded-full bg-[#c084fc] shadow-[0_0_10px_#c084fc]"
+          />
+          <span
+            style={{ animationDelay: "130ms" }}
+            className="animate-disintegrate-spark h-2 w-2 rounded-full bg-amber-300 shadow-[0_0_8px_#fbbf24]"
+          />
+        </div>
+      )}
+
       {/* Popup flotante de daño recibido en tiempo real */}
       {damagePopup !== null && damagePopup > 0 && (
         <span className="animate-damage-float pointer-events-none absolute -top-2 z-30 font-display text-lg font-black text-rose-400 drop-shadow-[0_2px_8px_rgba(244,63,94,0.85)]">
@@ -291,6 +346,7 @@ export function BoardUnitCard({
       >
         <CharacterSprite
           cardId={unit.cardId}
+          animState={spriteState}
           className={`h-[104px] w-[104px] drop-shadow-[0_10px_14px_rgba(0,0,0,0.75)] transition-transform duration-150 hover:scale-105 ${
             unit.frozen ? "brightness-110 saturate-75" : ""
           }`}
@@ -304,7 +360,7 @@ export function BoardUnitCard({
       />
 
       {/* Stats flotantes a los pies del personaje (Daño y Vida) */}
-      {!isDying && (
+      {!isDying && !isBouncing && (
         <div className="relative z-20 flex w-full items-center justify-between px-1">
           <span
             className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 font-display text-xs font-extrabold shadow-md ring-1 ${
