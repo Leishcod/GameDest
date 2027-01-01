@@ -2,10 +2,11 @@ import { CardDefinition } from "./types";
 
 /**
  * Catálogo oficial de DestLanes:
- * - 14 Personajes
+ * - 14 Personajes (+ Dron)
  * - 9 Trucos estándar
- * - 5 Trucos de subcategoría ENTORNO ((A) Apoyo al dueño / (N) Neutro)
- * - 3 ULTIMATE-TRUCO y 1 APOYO-TRUCO
+ * - 5 Trucos (subcategoría ENTORNO)
+ * - 5 Trucos (subcategoría ULTIMATE)
+ * - 1 Truco (subcategoría APOYO)
  */
 export const CARD_CATALOG: Record<string, CardDefinition> = {
   // === PERSONAJES (14) ===
@@ -19,7 +20,6 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     health: 1,
     description: "Sin habilidad especial.",
     accentColor: "slate",
-    imageUrl: "/cards/pollo.jpg",
   },
   corzeo: {
     id: "corzeo",
@@ -31,7 +31,6 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     health: 2,
     description: "Sin habilidad especial.",
     accentColor: "slate",
-    imageUrl: "/cards/corzeo.jpg",
   },
   flyer: {
     id: "flyer",
@@ -43,7 +42,6 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     health: 2,
     description: "Sin habilidad especial.",
     accentColor: "cyan",
-    imageUrl: "/cards/flyer.jpg",
   },
   forjador: {
     id: "forjador",
@@ -55,9 +53,8 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     health: 3,
     protection: 1,
     description:
-      "Protección 1: reduce en 1 todo el daño recibido (aún gana +1 Daño en el Volcán).",
+      "Protección 1: reduce en 1 todo el daño recibido (aún gana +1 de daño en el Volcán).",
     accentColor: "amber",
-    imageUrl: "/cards/forjador.jpg",
   },
   comando: {
     id: "comando",
@@ -69,7 +66,6 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     health: 4,
     description: "Sin habilidad especial.",
     accentColor: "emerald",
-    imageUrl: "/cards/comando.jpg",
   },
   taxer: {
     id: "taxer",
@@ -80,9 +76,9 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     attack: 1,
     health: 4,
     onHeroDamageDraw: 1,
-    description: "Al hacer daño directo al jugador rival: robas 1 carta.",
+    description:
+      "Al infligir daño directo al jugador rival (no a otros personajes), robas 1 carta.",
     accentColor: "violet",
-    imageUrl: "/cards/taxer.jpg",
   },
   estratega: {
     id: "estratega",
@@ -94,7 +90,6 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     health: 3,
     description: "Al entrar: robas 1 carta.",
     accentColor: "violet",
-    imageUrl: "/cards/estratega.jpg",
     onPlayEffect: { kind: "DRAW_CARDS", amount: 1 },
   },
   marseo: {
@@ -117,7 +112,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     attack: 1,
     health: 5,
     description:
-      "Al entrar en un ENTORNO: cura +2 HP a él mismo, a todos tus personajes y a tu jugador.",
+      "Al entrar en un Entorno: cura +2 HP a sí mismo, a todos tus personajes en el tablero y a tu jugador.",
     accentColor: "cyan",
     onPlayEffect: { kind: "HEAL_TEAM_IF_IN_ENVIRONMENT", amount: 2 },
   },
@@ -143,7 +138,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     health: 3,
     onHealGainHealth: 1,
     description:
-      "Cuando cualquier personaje o jugador se cure, obtiene +1 de vida extra por cada uno.",
+      "Cuando cualquier personaje del tablero o jugador se cure, obtiene +1 de vida extra por cada uno.",
     accentColor: "emerald",
   },
   coloso_magma: {
@@ -157,9 +152,8 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     protection: 1,
     focus: 2,
     description:
-      "Protección 1, Focus 2 (+2 daño directo al jugador rival si no tiene bloqueo).",
+      "Protección 1 y Focus 2 (+2 de daño directo al jugador rival si no tiene bloqueo en su línea).",
     accentColor: "amber",
-    imageUrl: "/cards/coloso_magma.jpg",
   },
   yeti: {
     id: "yeti",
@@ -170,7 +164,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     attack: 3,
     health: 5,
     description:
-      "Al entrar: aplica Congelación al personaje del frente (no ataca en la pelea).",
+      "Al entrar: aplica Congelación al personaje del frente (no ataca en la fase de combate).",
     accentColor: "cyan",
     onPlayEffect: { kind: "FREEZE_OPPOSING_UNIT" },
   },
@@ -184,7 +178,6 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     health: 7,
     description: "Al entrar: Titanium no podrá sufrir daños este turno.",
     accentColor: "amber",
-    imageUrl: "/cards/titanium.jpg",
     onPlayEffect: { kind: "GRANT_IMMUNITY_THIS_TURN" },
   },
 
@@ -197,7 +190,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     cost: 1,
     attack: 1,
     health: 2,
-    description: "Unidad conjurada por Protocolo.",
+    description: "Unidad táctica invocada por Protocolo.",
     accentColor: "cyan",
   },
 
@@ -230,7 +223,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     type: "TRUCO",
     tier: "STANDARD",
     cost: 2,
-    description: "Cura 3 de vida al jugador o a una carta aliada.",
+    description: "Cura 3 de vida a tu jugador o a una unidad aliada.",
     accentColor: "cyan",
     targetType: "ALLY_UNIT_OR_HERO",
     trickEffects: [{ kind: "HEAL_ALLY_OR_HERO", amount: 3 }],
@@ -304,14 +297,13 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     tier: "STANDARD",
     cost: 5,
     description:
-      "Las unidades enemigas en la línea objetivo y en las del costado sufren 3 de daño.",
+      "Las unidades enemigas en la línea objetivo y en las líneas del costado sufren 3 de daño.",
     accentColor: "crimson",
     targetType: "ENEMY_UNIT",
     trickEffects: [{ kind: "DAMAGE_ADJACENT_ENEMIES", amount: 3 }],
   },
 
-  // === TRUCOS — SUBCATEGORÍA ENTORNO (5) ===
-  // (A): Apoyo al jugador que lo colocó | (N): Neutro, afecta a ambos
+  // === TRUCO — SUBCATEGORÍA ENTORNO (5) ===
   env_grieta_sismica: {
     id: "env_grieta_sismica",
     name: "Grieta Sísmica",
@@ -320,7 +312,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     tier: "STANDARD",
     cost: 0,
     description:
-      "Entorno (N): al inicio del combate, TODAS las unidades aquí reciben 1 de daño antes de atacar.",
+      "Entorno Neutro (N): al inicio del combate, todas las unidades en esta línea reciben 1 de daño antes de atacar.",
     accentColor: "crimson",
     targetType: "CENTRAL_LANE",
     environmentConfig: {
@@ -337,7 +329,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     tier: "STANDARD",
     cost: 2,
     description:
-      "Entorno (A) Pasivo: tu unidad aquí gana +1/+1 mientras esté en este entorno.",
+      "Entorno de Apoyo (A) Pasivo: tu unidad en esta línea obtiene +1/+1 mientras permanezca aquí.",
     accentColor: "emerald",
     targetType: "CENTRAL_LANE",
     environmentConfig: {
@@ -354,7 +346,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     tier: "STANDARD",
     cost: 2,
     description:
-      "Entorno (A) Pasivo: las unidades enemigas aquí tienen -1/-1 (mín. 0 daño; enemigas con 1 vida mueren al instante).",
+      "Entorno de Apoyo (A) Pasivo: las unidades enemigas aquí tienen -1/-1 (mínimo 0 de daño; las enemigas con 1 de vida mueren al instante).",
     accentColor: "violet",
     targetType: "CENTRAL_LANE",
     environmentConfig: {
@@ -365,13 +357,13 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
   },
   env_nucleo_carga: {
     id: "env_nucleo_carga",
-    name: "Núcleo de carga",
+    name: "Núcleo de Carga",
     type: "TRUCO",
     subcategory: "ENTORNO",
     tier: "STANDARD",
     cost: 3,
     description:
-      "Entorno (A): al inicio del combate, tu unidad aquí gana +2 Daño antes de atacar.",
+      "Entorno de Apoyo (A): al inicio del combate, tu unidad en esta línea gana +2 de daño antes de atacar.",
     accentColor: "amber",
     targetType: "CENTRAL_LANE",
     environmentConfig: {
@@ -388,7 +380,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     tier: "STANDARD",
     cost: 3,
     description:
-      "Entorno (A): al inicio del combate, la unidad enemiga aquí pierde 2 de vida.",
+      "Entorno de Apoyo (A): al inicio del combate, la unidad enemiga en esta línea pierde 2 de vida.",
     accentColor: "crimson",
     targetType: "CENTRAL_LANE",
     environmentConfig: {
@@ -398,14 +390,15 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     },
   },
 
-  // === ULTIMATE-TRUCO (5 opciones elegibles antes de empezar) ===
+  // === TRUCO — SUBCATEGORÍA ULTIMATE (5) ===
   ult_cataclismo: {
     id: "ult_cataclismo",
     name: "Cataclismo",
     type: "TRUCO",
+    subcategory: "ULTIMATE",
     tier: "ULTIMATE_TRUCO",
     cost: 1,
-    description: "Todos los enemigos tienen -2/-2.",
+    description: "Todas las unidades enemigas reciben -2/-2.",
     accentColor: "crimson",
     targetType: "NONE",
     trickEffects: [{ kind: "DEBUFF_ALL_ENEMY_UNITS", attack: 2, health: 2 }],
@@ -414,10 +407,11 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     id: "ult_protocolo",
     name: "Protocolo",
     type: "TRUCO",
+    subcategory: "ULTIMATE",
     tier: "ULTIMATE_TRUCO",
     cost: 1,
     description:
-      "Invoca 2 Drones (1/2) en carriles libres y da +3 de vida a todos tus aliados.",
+      "Invoca 2 Drones (1/2) en carriles libres y otorga +3 de vida a todos tus aliados.",
     accentColor: "cyan",
     targetType: "NONE",
     trickEffects: [
@@ -429,10 +423,11 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     id: "ult_juicio",
     name: "Juicio",
     type: "TRUCO",
+    subcategory: "ULTIMATE",
     tier: "ULTIMATE_TRUCO",
     cost: 1,
     description:
-      "Destruye una unidad enemiga y robas 1 carta (que obtiene +2/+2).",
+      "Destruye una unidad enemiga y robas 1 carta (si es personaje, obtiene +2/+2).",
     accentColor: "violet",
     targetType: "NONE",
     trickEffects: [
@@ -444,6 +439,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     id: "ult_invierno",
     name: "Invierno",
     type: "TRUCO",
+    subcategory: "ULTIMATE",
     tier: "ULTIMATE_TRUCO",
     cost: 1,
     description: "Congela a todas las unidades enemigas.",
@@ -455,9 +451,11 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     id: "ult_infinito",
     name: "Infinito",
     type: "TRUCO",
+    subcategory: "ULTIMATE",
     tier: "ULTIMATE_TRUCO",
     cost: 1,
-    description: "Tu jugador no podrá sufrir daños este turno y robas 1 carta.",
+    description:
+      "Tu jugador no podrá sufrir daños este turno y robas 1 carta.",
     accentColor: "amber",
     targetType: "NONE",
     trickEffects: [
@@ -466,11 +464,12 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     ],
   },
 
-  // === APOYO-TRUCO (Fijo en el umbral de 10 HP) ===
+  // === TRUCO — SUBCATEGORÍA APOYO (1) ===
   apoyo_tactical_reserve: {
     id: "apoyo_tactical_reserve",
     name: "Reserva de Emergencia",
     type: "TRUCO",
+    subcategory: "APOYO",
     tier: "APOYO_TRUCO",
     cost: 1,
     description: "Robas 2 cartas y ganas +2 de energía este turno.",
@@ -493,10 +492,6 @@ export const ULTIMATE_OPTIONS: CardDefinition[] = [
 
 export const DEFAULT_SUPPORT_CARD_ID = "apoyo_tactical_reserve";
 
-/**
- * Mazo balanceado de 40 cartas:
- * 24 Personajes (los 14) + 11 Trucos (los 9) + 5 Entornos (los 5) = 40
- */
 export const DEFAULT_DECK_LIST: string[] = [
   // 24 Personajes
   "pollo", "pollo",
@@ -514,7 +509,7 @@ export const DEFAULT_DECK_LIST: string[] = [
   "yeti",
   "titanium",
 
-  // 11 Trucos estándar (todos representados)
+  // 11 Trucos estándar
   "chispa_precisa", "chispa_precisa",
   "pulso", "pulso",
   "hierrizar",
@@ -525,7 +520,7 @@ export const DEFAULT_DECK_LIST: string[] = [
   "adrenalina",
   "meteoro",
 
-  // 5 Entornos (todos representados)
+  // 5 Entornos
   "env_grieta_sismica",
   "env_santuario",
   "env_niebla",

@@ -10,6 +10,7 @@ import {
 } from "@/game/types";
 import { Heart, Shield, Snowflake, Swords, Zap } from "lucide-react";
 import { CharacterSprite, SpriteAnimState } from "./CharacterSprite";
+import { TrickArtwork } from "./TrickArtwork";
 
 const PROJECTILE_COLOR: Record<CardAccent, string> = {
   amber: "from-amber-300 via-orange-500 to-transparent shadow-[0_0_16px_rgba(249,115,22,0.9)]",
@@ -121,9 +122,9 @@ export function HandCard({
         </span>
       </div>
 
-      {/* Centro: Sprite original para Personajes, o Nombre para Trucos */}
+      {/* Centro: Sprite original para Personajes o Dibujo original para Trucos */}
       <div
-        className={`relative z-10 my-0.5 flex flex-1 items-center justify-center rounded-xl bg-gradient-to-b px-1 text-center ${style.radial}`}
+        className={`relative z-10 my-0.5 flex flex-1 flex-col items-center justify-center rounded-xl bg-gradient-to-b px-1 text-center ${style.radial}`}
       >
         {def.type === "PERSONAJE" ? (
           <CharacterSprite
@@ -131,9 +132,15 @@ export function HandCard({
             className="h-[88px] w-[88px] drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)] transition-transform duration-200 group-hover:scale-105"
           />
         ) : (
-          <span className="line-clamp-3 font-display text-[13px] font-extrabold leading-tight tracking-tight text-white drop-shadow">
-            {def.name}
-          </span>
+          <>
+            <TrickArtwork
+              cardId={def.id}
+              className="h-[68px] w-[68px] drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)] transition-transform duration-200 group-hover:scale-105"
+            />
+            <span className="mt-0.5 line-clamp-1 font-display text-[10px] font-bold leading-none text-slate-100">
+              {def.name}
+            </span>
+          </>
         )}
       </div>
 
@@ -257,15 +264,13 @@ export function BoardUnitCard({
       }}
       className={`relative flex h-full w-full max-w-[132px] cursor-pointer flex-col items-center justify-end pb-1 select-none ${outerAnimClass}`}
     >
-      {/* Proyectil / ráfaga de energía lanzada al atacar */}
+      {/* Proyectil / ráfaga de energía lanzada al atacar (sin rotate-180 para que baje bien) */}
       {attackDirection && (
         <div
-          className={`pointer-events-none absolute z-30 h-8 w-3.5 rounded-full bg-gradient-to-b ${
-            PROJECTILE_COLOR[unit.accentColor]
-          } ${
+          className={`pointer-events-none absolute z-30 h-9 w-3.5 rounded-full ${
             attackDirection === "up"
-              ? "top-4 animate-projectile-up"
-              : "bottom-4 animate-projectile-down rotate-180"
+              ? `top-4 bg-gradient-to-b animate-projectile-up ${PROJECTILE_COLOR[unit.accentColor]}`
+              : `bottom-4 bg-gradient-to-t animate-projectile-down ${PROJECTILE_COLOR[unit.accentColor]}`
           }`}
           aria-hidden="true"
         />

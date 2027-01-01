@@ -281,7 +281,7 @@ export function Board({
                   if (droppedId) onDropPlay(droppedId, { lane });
                 }
               }}
-              className={`relative flex flex-col overflow-hidden rounded-xl border p-2.5 backdrop-blur-md transition-[box-shadow,border-color] duration-200 ${laneBg} ${
+              className={`relative flex flex-col rounded-xl border p-2.5 backdrop-blur-md transition-[box-shadow,border-color] duration-200 ${laneBg} ${
                 isCombatLane
                   ? "ring-2 ring-amber-400 shadow-[0_0_28px_rgba(251,191,36,0.38)]"
                   : ""

@@ -1,0 +1,360 @@
+"use client";
+
+import { CARD_CATALOG } from "@/game/cards";
+import { BoardUnit, CardDefinition } from "@/game/types";
+import {
+  Crosshair,
+  Heart,
+  Play,
+  Shield,
+  Swords,
+  X,
+  Zap,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { BoardUnitCard, HandCard } from "./CardView";
+import { EnvironmentBackdrop } from "./EnvironmentBackdrop";
+import { CenterBoardTrickVfx, SlotTrickVfx } from "./TrickVfx";
+
+type GalleryTab =
+  | "PERSONAJE"
+  | "TRUCO"
+  | "TRUCO-ENTORNO"
+  | "TRUCO-ULTIMATE"
+  | "TRUCO-APOYO";
+
+const TABS: Array<{ id: GalleryTab; label: string }> = [
+  { id: "PERSONAJE", label: "PERSONAJE" },
+  { id: "TRUCO", label: "TRUCO" },
+  { id: "TRUCO-ENTORNO", label: "TRUCO-ENTORNO" },
+  { id: "TRUCO-ULTIMATE", label: "TRUCO-ULTIMATE" },
+  { id: "TRUCO-APOYO", label: "TRUCO-APOYO" },
+];
+
+type PreviewAnimMode =
+  | "idle"
+  | "deploy"
+  | "attack_up"
+  | "attack_down"
+  | "hit"
+  | "dead";
+
+function makePreviewUnit(def: CardDefinition): BoardUnit {
+  return {
+    instanceId: `preview_${def.id}`,
+    cardId: def.id,
+    owner: "human",
+    lane: 2,
+    name: def.name,
+    attack: def.attack ?? 2,
+    health: def.health ?? 3,
+    maxHealth: def.health ?? 3,
+    accentColor: def.accentColor,
+    description: def.description,
+    protection: def.protection ?? 0,
+    focus: def.focus ?? 0,
+    frozen: false,
+    immuneThisTurn: false,
+    onHealGainHealth: def.onHealGainHealth ?? 0,
+    onHeroDamageDraw: def.onHeroDamageDraw ?? 0,
+    lakeHealCount: 0,
+  };
+}
+
+interface ExtraGalleryModalProps {
+  onClose: () => void;
+}
+
+export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
+  const [tab, setTab] = useState<GalleryTab>("PERSONAJE");
+  const [selectedId, setSelectedId] = useState<string>("pollo");
+  const [animMode, setAnimMode] = useState<PreviewAnimMode>("idle");
+  const [animKey, setAnimKey] = useState(0);
+  const [trickPlaying, setTrickPlaying] = useState(false);
+
+  const allCards = useMemo(() => Object.values(CARD_CATALOG), []);
+
+  const filteredCards = useMemo(() => {
+    return allCards.filter((c) => {
+      if (tab === "PERSONAJE") return c.type === "PERSONAJE";
+      if (tab === "TRUCO") return c.type === "TRUCO" && !c.subcategory;
+      if (tab === "TRUCO-ENTORNO")
+        return c.type === "TRUCO" && c.subcategory === "ENTORNO";
+      if (tab === "TRUCO-ULTIMATE")
+        return c.type === "TRUCO" && c.subcategory === "ULTIMATE";
+      return c.type === "TRUCO" && c.subcategory === "APOYO";
+    });
+  }, [allCards, tab]);
+
+  const selectedCard =
+    filteredCards.find((c) => c.id === selectedId) ?? filteredCards[0];
+
+  useEffect(() => {
+    if (filteredCards.length > 0) {
+      setSelectedId(filteredCards[0].id);
+      setAnimMode("idle");
+      setTrickPlaying(false);
+    }
+  }, [tab, filteredCards]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const triggerCharAnim = (mode: PreviewAnimMode) => {
+    setAnimMode(mode);
+    setAnimKey((k) => k + 1);
+  };
+
+  const triggerTrickAnim = () => {
+    setTrickPlaying(false);
+    setAnimKey((k) => k + 1);
+    setTimeout(() => {
+      setTrickPlaying(true);
+      setTimeout(() => setTrickPlaying(false), 900);
+    }, 20);
+  };
+
+  const dummyUnit = useMemo(() => makePreviewUnit(CARD_CATALOG.comando), []);
+
+  return (
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#05050b]/88 p-4 backdrop-blur-md"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="cosmic-card animate-modal-pop flex max-h-[90vh] w-full max-w-6xl flex-col p-5"
+      >
+        {/* Cabecera */}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+          <div>
+            <h2 className="font-display text-xl font-extrabold text-white">
+              Extra · <span className="text-gradient">Galería de Cartas</span>
+            </h2>
+            <p className="text-xs text-slate-400">
+              Inspecciona todas las cartas, sus stats y prueba sus animaciones en
+              vivo.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar"
+            className="cursor-pointer rounded-xl border border-white/12 bg-white/[0.06] p-2 text-slate-300 transition-colors hover:bg-white/[0.12] hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Pestañas por categoría */}
+        <div className="mb-4 flex flex-wrap gap-1.5">
+          {TABS.map((t) => {
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`cursor-pointer rounded-xl px-3.5 py-1.5 font-display text-xs font-extrabold tracking-wider transition-colors ${
+                  active
+                    ? "bg-[#6c5ce7]/35 text-white ring-1 ring-[#c084fc]/70"
+                    : "border border-white/10 bg-white/[0.04] text-slate-400 hover:text-white"
+                }`}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Contenido: Grilla de cartas + Panel de inspección/animación */}
+        <div className="grid min-h-0 flex-1 gap-5 overflow-hidden lg:grid-cols-[1fr_360px]">
+          {/* Lista de cartas */}
+          <div className="flex flex-wrap content-start gap-3 overflow-y-auto pr-2 pt-2">
+            {filteredCards.map((card) => {
+              const isSelected = selectedCard?.id === card.id;
+              return (
+                <div
+                  key={card.id}
+                  className={`rounded-2xl p-0.5 transition-all ${
+                    isSelected
+                      ? "ring-2 ring-[#38bdf8] shadow-[0_0_24px_rgba(56,189,248,0.35)]"
+                      : ""
+                  }`}
+                >
+                  <HandCard
+                    instance={{ instanceId: `g_${card.id}`, cardId: card.id }}
+                    playable
+                    onDragStart={() => {}}
+                    onDragEnd={() => {}}
+                    onInspect={() => {
+                      setSelectedId(card.id);
+                      setAnimMode("idle");
+                      setTrickPlaying(false);
+                    }}
+                  />
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Panel derecho: Stats completas + Probador de animaciones */}
+          {selectedCard && (
+            <div className="flex flex-col justify-between gap-3 overflow-y-auto rounded-2xl border border-white/10 bg-[#0b0a17]/90 p-4">
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className="font-display text-[10px] font-bold uppercase tracking-widest text-[#c4b5fd]">
+                      {selectedCard.subcategory
+                        ? `${selectedCard.type}-${selectedCard.subcategory}`
+                        : selectedCard.type}
+                    </span>
+                    <h3 className="font-display text-2xl font-extrabold text-white">
+                      {selectedCard.name}
+                    </h3>
+                  </div>
+                  <span className="inline-flex items-center gap-1 rounded-xl bg-amber-500/18 px-2.5 py-1 font-display text-sm font-extrabold text-amber-300 ring-1 ring-amber-400/40">
+                    <Zap className="h-3.5 w-3.5 fill-amber-400/50" />
+                    {selectedCard.cost}
+                  </span>
+                </div>
+
+                {/* Stats completas */}
+                {selectedCard.type === "PERSONAJE" && (
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500/18 px-2.5 py-1 font-display text-xs font-extrabold text-amber-300 ring-1 ring-amber-400/35">
+                      <Swords className="h-3.5 w-3.5" />
+                      Daño {selectedCard.attack}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/18 px-2.5 py-1 font-display text-xs font-extrabold text-emerald-300 ring-1 ring-emerald-400/35">
+                      <Heart className="h-3.5 w-3.5 fill-emerald-400/30" />
+                      Vida {selectedCard.health}
+                    </span>
+                    {(selectedCard.protection ?? 0) > 0 && (
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1 text-xs font-semibold text-slate-200">
+                        <Shield className="h-3.5 w-3.5" />
+                        Protección {selectedCard.protection}
+                      </span>
+                    )}
+                    {(selectedCard.focus ?? 0) > 0 && (
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500/15 px-2 py-1 text-xs font-semibold text-amber-200">
+                        <Crosshair className="h-3.5 w-3.5" />
+                        Focus {selectedCard.focus}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <p className="mt-3 rounded-xl border border-white/8 bg-white/[0.03] p-3 text-xs leading-relaxed text-slate-200">
+                  {selectedCard.description}
+                </p>
+              </div>
+
+              {/* Escenario de prueba de animaciones */}
+              <div>
+                <div className="mb-1.5 font-display text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Vista previa en partida
+                </div>
+
+                <div className="relative flex h-56 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-[#080713]">
+                  {selectedCard.subcategory === "ENTORNO" ? (
+                    <>
+                      <EnvironmentBackdrop cardId={selectedCard.id} />
+                      <div className="relative z-10 h-36 w-32">
+                        <BoardUnitCard unit={dummyUnit} />
+                      </div>
+                    </>
+                  ) : selectedCard.type === "PERSONAJE" ? (
+                    <div key={animKey} className="h-40 w-32">
+                      <BoardUnitCard
+                        unit={makePreviewUnit(selectedCard)}
+                        isDeploying={animMode === "deploy"}
+                        attackDirection={
+                          animMode === "attack_up"
+                            ? "up"
+                            : animMode === "attack_down"
+                              ? "down"
+                              : null
+                        }
+                        damagePopup={animMode === "hit" ? 2 : null}
+                        isDying={animMode === "dead"}
+                      />
+                    </div>
+                  ) : (
+                    <div className="relative flex h-full w-full items-center justify-center">
+                      {trickPlaying && selectedCard.id === "sobrecarga" && (
+                        <CenterBoardTrickVfx cardId="sobrecarga" />
+                      )}
+                      {trickPlaying && selectedCard.id !== "sobrecarga" && (
+                        <SlotTrickVfx cardId={selectedCard.id} />
+                      )}
+                      <div key={animKey} className="h-36 w-32">
+                        <BoardUnitCard
+                          unit={dummyUnit}
+                          isBouncing={
+                            trickPlaying && selectedCard.id === "trampolin"
+                          }
+                          isDashIn={
+                            trickPlaying && selectedCard.id === "furtivador"
+                          }
+                          attackDirection={
+                            trickPlaying && selectedCard.id === "adrenalina"
+                              ? "up"
+                              : null
+                          }
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Controles de prueba */}
+                {selectedCard.type === "PERSONAJE" ? (
+                  <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        ["idle", "Idle"],
+                        ["deploy", "Despliegue"],
+                        ["attack_up", "Atacar ↑"],
+                        ["attack_down", "Atacar ↓"],
+                        ["hit", "Daño"],
+                        ["dead", "Muerte K.O."],
+                      ] as Array<[PreviewAnimMode, string]>
+                    ).map(([mode, label]) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => triggerCharAnim(mode)}
+                        className={`cursor-pointer rounded-lg px-2 py-1.5 font-display text-[11px] font-bold transition-colors ${
+                          animMode === mode
+                            ? "bg-[#6c5ce7]/40 text-white ring-1 ring-[#c084fc]/70"
+                            : "border border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/[0.1]"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                ) : selectedCard.subcategory !== "ENTORNO" ? (
+                  <button
+                    type="button"
+                    onClick={triggerTrickAnim}
+                    className="btn-cosmic mt-2.5 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 font-display text-xs font-extrabold uppercase tracking-wider"
+                  >
+                    <Play className="h-3.5 w-3.5 fill-white" />
+                    Probar animación
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

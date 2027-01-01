@@ -4,7 +4,7 @@ export type LaneIndex = 0 | 1 | 2 | 3 | 4;
 export type LaneEnvironment = "VOLCANO" | "NEUTRAL" | "HEALING_LAKE";
 
 export type CardType = "PERSONAJE" | "TRUCO";
-export type CardSubcategory = "ENTORNO";
+export type CardSubcategory = "ENTORNO" | "ULTIMATE" | "APOYO";
 export type EnvironmentScope = "ALLY" | "NEUTRAL"; // (A) Apoyo al dueño | (N) Neutro
 export type SpecialCardTier = "STANDARD" | "ULTIMATE_TRUCO" | "APOYO_TRUCO";
 export type CardAccent =

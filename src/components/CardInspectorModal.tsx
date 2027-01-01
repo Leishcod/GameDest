@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useEffect } from "react";
 import { CharacterSprite } from "./CharacterSprite";
+import { TrickArtwork } from "./TrickArtwork";
 
 export type InspectedCardTarget =
   | { kind: "HAND"; instance: CardInstance }
@@ -124,7 +125,7 @@ export function CardInspectorModal({
               </span>
             </div>
 
-            {/* Retrato del personaje con movimiento idle */}
+            {/* Retrato del personaje o dibujo del truco */}
             <div
               className={`mt-3.5 flex h-56 w-full items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-b p-4 text-center ${ACCENT_RADIAL[def.accentColor]}`}
             >
@@ -134,9 +135,10 @@ export function CardInspectorModal({
                   className="animate-unit-idle h-44 w-44 drop-shadow-[0_12px_18px_rgba(0,0,0,0.75)]"
                 />
               ) : (
-                <span className="font-display text-3xl font-extrabold tracking-tight text-white drop-shadow">
-                  {def.name}
-                </span>
+                <TrickArtwork
+                  cardId={def.id}
+                  className="animate-unit-float h-40 w-40 drop-shadow-[0_12px_18px_rgba(0,0,0,0.75)]"
+                />
               )}
             </div>
 

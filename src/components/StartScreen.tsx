@@ -2,10 +2,11 @@
 
 import { ULTIMATE_OPTIONS } from "@/game/cards";
 import { PlayerId } from "@/game/types";
-import { Play } from "lucide-react";
+import { BookOpen, Play } from "lucide-react";
 import { useState } from "react";
 import { SpecialCardPreview } from "./CardView";
 import { DiceRoll } from "./DiceRoll";
+import { ExtraGalleryModal } from "./ExtraGalleryModal";
 
 interface StartScreenProps {
   onStartGame: (config: {
@@ -23,6 +24,7 @@ export function StartScreen({ onStartGame }: StartScreenProps) {
   const [humanRoll, setHumanRoll] = useState<number | null>(null);
   const [aiRoll, setAiRoll] = useState<number | null>(null);
   const [winner, setWinner] = useState<PlayerId | null>(null);
+  const [showExtra, setShowExtra] = useState(false);
 
   const handleRollDice = () => {
     if (rolling) return;
@@ -62,7 +64,17 @@ export function StartScreen({ onStartGame }: StartScreenProps) {
   };
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-4xl flex-col justify-center gap-5 px-4 py-8 sm:px-6">
+    <div className="relative mx-auto flex min-h-screen max-w-4xl flex-col justify-center gap-5 px-4 py-8 sm:px-6">
+      {/* Botón EXTRA en la parte superior izquierda */}
+      <button
+        type="button"
+        onClick={() => setShowExtra(true)}
+        className="fixed left-4 top-4 z-30 inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#a29bfe]/35 bg-[#121024]/90 px-4 py-2 font-display text-xs font-extrabold uppercase tracking-wider text-slate-100 backdrop-blur-md transition-[border-color,background-color,transform] duration-150 hover:border-[#c084fc] hover:bg-[#1e1a3a] active:scale-[0.97]"
+      >
+        <BookOpen className="h-3.5 w-3.5 text-[#38bdf8]" />
+        Extra
+      </button>
+
       {/* Título limpio */}
       <header className="text-center">
         <h1 className="font-display text-5xl font-extrabold tracking-tight sm:text-6xl">
@@ -112,6 +124,8 @@ export function StartScreen({ onStartGame }: StartScreenProps) {
           Jugar
         </button>
       </div>
+
+      {showExtra && <ExtraGalleryModal onClose={() => setShowExtra(false)} />}
     </div>
   );
 }
