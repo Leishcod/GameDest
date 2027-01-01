@@ -15,10 +15,16 @@ import {
   Zap,
 } from "lucide-react";
 import { useEffect } from "react";
+import { CharacterSprite } from "./CharacterSprite";
 
 export type InspectedCardTarget =
   | { kind: "HAND"; instance: CardInstance }
-  | { kind: "UNIT"; unit: BoardUnit; effectiveAttack: number };
+  | {
+      kind: "UNIT";
+      unit: BoardUnit;
+      effectiveAttack: number;
+      effectiveHealth: number;
+    };
 
 interface CardInspectorModalProps {
   target: InspectedCardTarget;
@@ -54,9 +60,13 @@ export function CardInspectorModal({
 
   const isUnit = def.type === "PERSONAJE";
   const attack =
-    target.kind === "UNIT" ? target.effectiveAttack : (def.attack ?? 0);
+    target.kind === "UNIT"
+      ? target.effectiveAttack
+      : (def.attack ?? 0) + (target.instance.bonusAttack ?? 0);
   const health =
-    target.kind === "UNIT" ? target.unit.health : (def.health ?? 0);
+    target.kind === "UNIT"
+      ? target.effectiveHealth
+      : (def.health ?? 0) + (target.instance.bonusHealth ?? 0);
 
   const protection =
     target.kind === "UNIT" ? target.unit.protection : (def.protection ?? 0);
@@ -114,15 +124,14 @@ export function CardInspectorModal({
               </span>
             </div>
 
-            {/* Retrato / Imagen o Nombre protagonista */}
+            {/* Retrato del personaje con movimiento idle */}
             <div
-              className={`mt-3.5 flex h-44 w-full items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-b p-4 text-center ${ACCENT_RADIAL[def.accentColor]}`}
+              className={`mt-3.5 flex h-56 w-full items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-b p-4 text-center ${ACCENT_RADIAL[def.accentColor]}`}
             >
-              {def.imageUrl ? (
-                <img
-                  src={def.imageUrl}
-                  alt={def.name}
-                  className="h-full w-full object-contain"
+              {isUnit ? (
+                <CharacterSprite
+                  cardId={def.id}
+                  className="animate-unit-idle h-44 w-44 drop-shadow-[0_12px_18px_rgba(0,0,0,0.75)]"
                 />
               ) : (
                 <span className="font-display text-3xl font-extrabold tracking-tight text-white drop-shadow">

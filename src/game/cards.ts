@@ -2,10 +2,10 @@ import { CardDefinition } from "./types";
 
 /**
  * Catálogo oficial de DestLanes:
- * - 14 Personajes definidos por el usuario con palabras clave reutilizables
- *   (Protección x, Focus x, Congelación, Entorno).
- * - Trucos estándar y Trucos de subcategoría ENTORNO (Col. 2, 3 o 4).
- * - 3 ULTIMATE-TRUCO y 1 APOYO-TRUCO para el Umbral de 10 HP.
+ * - 14 Personajes
+ * - 9 Trucos estándar
+ * - 5 Trucos de subcategoría ENTORNO ((A) Apoyo al dueño / (N) Neutro)
+ * - 3 ULTIMATE-TRUCO y 1 APOYO-TRUCO
  */
 export const CARD_CATALOG: Record<string, CardDefinition> = {
   // === PERSONAJES (14) ===
@@ -19,6 +19,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     health: 1,
     description: "Sin habilidad especial.",
     accentColor: "slate",
+    imageUrl: "/cards/pollo.jpg",
   },
   corzeo: {
     id: "corzeo",
@@ -30,6 +31,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     health: 2,
     description: "Sin habilidad especial.",
     accentColor: "slate",
+    imageUrl: "/cards/corzeo.jpg",
   },
   flyer: {
     id: "flyer",
@@ -41,6 +43,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     health: 2,
     description: "Sin habilidad especial.",
     accentColor: "cyan",
+    imageUrl: "/cards/flyer.jpg",
   },
   forjador: {
     id: "forjador",
@@ -54,6 +57,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     description:
       "Protección 1: reduce en 1 todo el daño recibido (aún gana +1 Daño en el Volcán).",
     accentColor: "amber",
+    imageUrl: "/cards/forjador.jpg",
   },
   comando: {
     id: "comando",
@@ -65,6 +69,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     health: 4,
     description: "Sin habilidad especial.",
     accentColor: "emerald",
+    imageUrl: "/cards/comando.jpg",
   },
   taxer: {
     id: "taxer",
@@ -77,6 +82,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     onHeroDamageDraw: 1,
     description: "Al hacer daño directo al jugador rival: robas 1 carta.",
     accentColor: "violet",
+    imageUrl: "/cards/taxer.jpg",
   },
   estratega: {
     id: "estratega",
@@ -88,6 +94,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     health: 3,
     description: "Al entrar: robas 1 carta.",
     accentColor: "violet",
+    imageUrl: "/cards/estratega.jpg",
     onPlayEffect: { kind: "DRAW_CARDS", amount: 1 },
   },
   marseo: {
@@ -152,6 +159,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     description:
       "Protección 1, Focus 2 (+2 daño directo al jugador rival si no tiene bloqueo).",
     accentColor: "amber",
+    imageUrl: "/cards/coloso_magma.jpg",
   },
   yeti: {
     id: "yeti",
@@ -174,28 +182,28 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     cost: 6,
     attack: 5,
     health: 7,
-    description:
-      "Al entrar: ni tu jugador ni Titanium podrán sufrir daños este turno.",
+    description: "Al entrar: Titanium no podrá sufrir daños este turno.",
     accentColor: "amber",
+    imageUrl: "/cards/titanium.jpg",
     onPlayEffect: { kind: "GRANT_IMMUNITY_THIS_TURN" },
   },
 
-  // Token invocado por Ultimate
+  // Token invocado por Ultimate Protocolo
   drone_token: {
     id: "drone_token",
-    name: "Dron Táctico",
+    name: "Dron",
     type: "PERSONAJE",
     tier: "STANDARD",
     cost: 1,
-    attack: 2,
+    attack: 1,
     health: 2,
-    description: "Unidad táctica conjurada.",
+    description: "Unidad conjurada por Protocolo.",
     accentColor: "cyan",
   },
 
-  // === TRUCOS ESTÁNDAR ===
-  quick_spark: {
-    id: "quick_spark",
+  // === TRUCOS ESTÁNDAR (9) ===
+  chispa_precisa: {
+    id: "chispa_precisa",
     name: "Chispa Precisa",
     type: "TRUCO",
     tier: "STANDARD",
@@ -205,31 +213,56 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     targetType: "ENEMY_UNIT",
     trickEffects: [{ kind: "DAMAGE_UNIT", amount: 2 }],
   },
-  nano_stim: {
-    id: "nano_stim",
-    name: "Nano-Inyección",
+  pulso: {
+    id: "pulso",
+    name: "Pulso",
     type: "TRUCO",
     tier: "STANDARD",
     cost: 1,
-    description: "Otorga +2/+1 a una unidad aliada.",
+    description: "Otorga +1/+1 a una unidad aliada.",
     accentColor: "emerald",
     targetType: "ALLY_UNIT",
-    trickEffects: [{ kind: "BUFF_UNIT", attack: 2, health: 1 }],
+    trickEffects: [{ kind: "BUFF_UNIT", attack: 1, health: 1 }],
   },
-  healing_pulse: {
-    id: "healing_pulse",
-    name: "Pulso Vital",
+  hierrizar: {
+    id: "hierrizar",
+    name: "Hierrizar",
     type: "TRUCO",
     tier: "STANDARD",
     cost: 2,
-    description: "Cura +4 HP a tu jugador.",
+    description: "Cura 3 de vida al jugador o a una carta aliada.",
     accentColor: "cyan",
-    targetType: "NONE",
-    trickEffects: [{ kind: "HEAL_HERO", amount: 4 }],
+    targetType: "ALLY_UNIT_OR_HERO",
+    trickEffects: [{ kind: "HEAL_ALLY_OR_HERO", amount: 3 }],
   },
-  orbital_bolt: {
-    id: "orbital_bolt",
-    name: "Descarga Orbital",
+  furtivador: {
+    id: "furtivador",
+    name: "Furtivador",
+    type: "TRUCO",
+    tier: "STANDARD",
+    cost: 2,
+    description: "Mueve una unidad aliada a otra línea libre y robas 1 carta.",
+    accentColor: "violet",
+    targetType: "ALLY_UNIT",
+    trickEffects: [
+      { kind: "MOVE_ALLY_UNIT" },
+      { kind: "DRAW_CARDS", amount: 1 },
+    ],
+  },
+  sobrecarga: {
+    id: "sobrecarga",
+    name: "Sobrecarga",
+    type: "TRUCO",
+    tier: "STANDARD",
+    cost: 3,
+    description: "Robas 2 cartas.",
+    accentColor: "violet",
+    targetType: "NONE",
+    trickEffects: [{ kind: "DRAW_CARDS", amount: 2 }],
+  },
+  descarga: {
+    id: "descarga",
+    name: "Descarga",
     type: "TRUCO",
     tier: "STANDARD",
     cost: 3,
@@ -238,171 +271,198 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     targetType: "ENEMY_UNIT",
     trickEffects: [{ kind: "DAMAGE_UNIT", amount: 4 }],
   },
-  tactical_surge: {
-    id: "tactical_surge",
-    name: "Sobrecarga Táctica",
-    type: "TRUCO",
-    tier: "STANDARD",
-    cost: 2,
-    description: "Robas 2 cartas.",
-    accentColor: "violet",
-    targetType: "NONE",
-    trickEffects: [{ kind: "DRAW_CARDS", amount: 2 }],
-  },
-  fortify_line: {
-    id: "fortify_line",
-    name: "Refuerzo de Línea",
+  trampolin: {
+    id: "trampolin",
+    name: "Trampolín",
     type: "TRUCO",
     tier: "STANDARD",
     cost: 3,
-    description: "Todas tus unidades ganan +1/+2.",
-    accentColor: "emerald",
-    targetType: "NONE",
-    trickEffects: [{ kind: "BUFF_ALL_ALLIES", attack: 1, health: 2 }],
+    description: "Rebota una unidad enemiga de vuelta al mazo del rival.",
+    accentColor: "cyan",
+    targetType: "ENEMY_UNIT",
+    trickEffects: [{ kind: "BOUNCE_TO_DECK" }],
+  },
+  adrenalina: {
+    id: "adrenalina",
+    name: "Adrenalina",
+    type: "TRUCO",
+    tier: "STANDARD",
+    cost: 4,
+    description:
+      "Otorga +1/+1 a una unidad aliada y realiza un ataque extra instantáneo.",
+    accentColor: "amber",
+    targetType: "ALLY_UNIT",
+    trickEffects: [
+      { kind: "BUFF_UNIT", attack: 1, health: 1 },
+      { kind: "BONUS_ATTACK_TARGET" },
+    ],
+  },
+  meteoro: {
+    id: "meteoro",
+    name: "Meteoro",
+    type: "TRUCO",
+    tier: "STANDARD",
+    cost: 5,
+    description:
+      "Las unidades enemigas en la línea objetivo y en las del costado sufren 3 de daño.",
+    accentColor: "crimson",
+    targetType: "ENEMY_UNIT",
+    trickEffects: [{ kind: "DAMAGE_ADJACENT_ENEMIES", amount: 3 }],
   },
 
-  // === TRUCOS — SUBCATEGORÍA ENTORNO (Col. 2, 3 o 4; reemplaza al anterior) ===
-  env_seismic_rift: {
-    id: "env_seismic_rift",
+  // === TRUCOS — SUBCATEGORÍA ENTORNO (5) ===
+  // (A): Apoyo al jugador que lo colocó | (N): Neutro, afecta a ambos
+  env_grieta_sismica: {
+    id: "env_grieta_sismica",
     name: "Grieta Sísmica",
     type: "TRUCO",
     subcategory: "ENTORNO",
     tier: "STANDARD",
-    cost: 2,
+    cost: 0,
     description:
-      "Entorno (Col. 2–4): al inicio del combate, cada unidad aquí recibe 1 de daño.",
+      "Entorno (N): al inicio del combate, TODAS las unidades aquí reciben 1 de daño antes de atacar.",
     accentColor: "crimson",
     targetType: "CENTRAL_LANE",
     environmentConfig: {
-      shortLabel: "-1 HP",
-      effect: { kind: "COMBAT_START_DAMAGE", amount: 1 },
+      shortLabel: "-1 (N)",
+      scope: "NEUTRAL",
+      effect: { kind: "COMBAT_START_DAMAGE_ALL", amount: 1 },
     },
   },
-  env_mist_sanctuary: {
-    id: "env_mist_sanctuary",
-    name: "Santuario de Niebla",
+  env_santuario: {
+    id: "env_santuario",
+    name: "Santuario",
     type: "TRUCO",
     subcategory: "ENTORNO",
     tier: "STANDARD",
     cost: 2,
     description:
-      "Entorno (Col. 2–4): al final del turno, cada unidad aquí gana +1/+1.",
+      "Entorno (A) Pasivo: tu unidad aquí gana +1/+1 mientras esté en este entorno.",
     accentColor: "emerald",
     targetType: "CENTRAL_LANE",
     environmentConfig: {
       shortLabel: "+1/+1",
-      effect: { kind: "END_TURN_BUFF", attack: 1, health: 1 },
+      scope: "ALLY",
+      effect: { kind: "PASSIVE_ALLY_BUFF", attack: 1, health: 1 },
     },
   },
-  env_gravity_field: {
-    id: "env_gravity_field",
-    name: "Campo de Gravedad",
+  env_niebla: {
+    id: "env_niebla",
+    name: "Niebla",
     type: "TRUCO",
     subcategory: "ENTORNO",
     tier: "STANDARD",
     cost: 2,
     description:
-      "Entorno (Col. 2–4): las unidades aquí tienen -1 Daño (mín. 0).",
+      "Entorno (A) Pasivo: las unidades enemigas aquí tienen -1/-1 (mín. 0 daño; enemigas con 1 vida mueren al instante).",
     accentColor: "violet",
     targetType: "CENTRAL_LANE",
     environmentConfig: {
-      shortLabel: "-1 Daño",
-      effect: { kind: "PASSIVE_ATTACK_DELTA", amount: -1 },
+      shortLabel: "-1/-1",
+      scope: "ALLY",
+      effect: { kind: "PASSIVE_ENEMY_DEBUFF", attack: 1, health: 1 },
     },
   },
-  env_overload_core: {
-    id: "env_overload_core",
-    name: "Núcleo de Sobrecarga",
+  env_nucleo_carga: {
+    id: "env_nucleo_carga",
+    name: "Núcleo de carga",
     type: "TRUCO",
     subcategory: "ENTORNO",
     tier: "STANDARD",
     cost: 3,
     description:
-      "Entorno (Col. 2–4): al inicio del combate, cada unidad aquí gana +2 Daño.",
+      "Entorno (A): al inicio del combate, tu unidad aquí gana +2 Daño antes de atacar.",
     accentColor: "amber",
     targetType: "CENTRAL_LANE",
     environmentConfig: {
       shortLabel: "+2 Daño",
-      effect: { kind: "COMBAT_START_BUFF_ATTACK", amount: 2 },
+      scope: "ALLY",
+      effect: { kind: "COMBAT_START_ALLY_BUFF_ATTACK", amount: 2 },
     },
   },
-  env_toxic_swamp: {
-    id: "env_toxic_swamp",
-    name: "Pantano Tóxico",
+  env_espinas: {
+    id: "env_espinas",
+    name: "Espinas",
     type: "TRUCO",
     subcategory: "ENTORNO",
     tier: "STANDARD",
     cost: 3,
     description:
-      "Entorno (Col. 2–4): al final del turno, cada unidad aquí pierde 2 de vida.",
+      "Entorno (A): al inicio del combate, la unidad enemiga aquí pierde 2 de vida.",
     accentColor: "crimson",
     targetType: "CENTRAL_LANE",
     environmentConfig: {
-      shortLabel: "-2 HP",
-      effect: { kind: "END_TURN_DAMAGE", amount: 2 },
-    },
-  },
-  env_aether_spring: {
-    id: "env_aether_spring",
-    name: "Fuente de Aether",
-    type: "TRUCO",
-    subcategory: "ENTORNO",
-    tier: "STANDARD",
-    cost: 3,
-    description:
-      "Entorno (Col. 2–4): al final del turno, el dueño de cada unidad viva aquí cura +2 HP.",
-    accentColor: "cyan",
-    targetType: "CENTRAL_LANE",
-    environmentConfig: {
-      shortLabel: "+2 Héroe",
-      effect: { kind: "END_TURN_HEAL_HERO", amount: 2 },
+      shortLabel: "-2 Enem.",
+      scope: "ALLY",
+      effect: { kind: "COMBAT_START_ENEMY_DAMAGE", amount: 2 },
     },
   },
 
-  // === ULTIMATE-TRUCO (Elegible antes de empezar) ===
-  ult_solar_cataclysm: {
-    id: "ult_solar_cataclysm",
-    name: "Cataclismo Solar",
+  // === ULTIMATE-TRUCO (5 opciones elegibles antes de empezar) ===
+  ult_cataclismo: {
+    id: "ult_cataclismo",
+    name: "Cataclismo",
     type: "TRUCO",
     tier: "ULTIMATE_TRUCO",
     cost: 1,
-    description:
-      "Inflige 2 de daño a todas las unidades enemigas y 3 de daño al héroe rival.",
+    description: "Todos los enemigos tienen -2/-2.",
     accentColor: "crimson",
     targetType: "NONE",
-    trickEffects: [
-      { kind: "DAMAGE_ALL_ENEMY_UNITS", amount: 2 },
-      { kind: "DAMAGE_ENEMY_HERO", amount: 3 },
-    ],
+    trickEffects: [{ kind: "DEBUFF_ALL_ENEMY_UNITS", attack: 2, health: 2 }],
   },
-  ult_aegis_protocol: {
-    id: "ult_aegis_protocol",
-    name: "Protocolo Aegis",
+  ult_protocolo: {
+    id: "ult_protocolo",
+    name: "Protocolo",
     type: "TRUCO",
     tier: "ULTIMATE_TRUCO",
     cost: 1,
     description:
-      "Invoca 2 Drones Tácticos (2/2) en carriles libres y otorga +1/+2 a todos tus aliados.",
+      "Invoca 2 Drones (1/2) en carriles libres y da +3 de vida a todos tus aliados.",
     accentColor: "cyan",
     targetType: "NONE",
     trickEffects: [
       { kind: "SUMMON_TOKENS", cardId: "drone_token", count: 2 },
-      { kind: "BUFF_ALL_ALLIES", attack: 1, health: 2 },
+      { kind: "BUFF_ALL_ALLIES", attack: 0, health: 3 },
     ],
   },
-  ult_void_execution: {
-    id: "ult_void_execution",
-    name: "Juicio del Vacío",
+  ult_juicio: {
+    id: "ult_juicio",
+    name: "Juicio",
     type: "TRUCO",
     tier: "ULTIMATE_TRUCO",
     cost: 1,
     description:
-      "Destruye la unidad enemiga con mayor daño y robas 2 cartas.",
+      "Destruye una unidad enemiga y robas 1 carta (que obtiene +2/+2).",
     accentColor: "violet",
     targetType: "NONE",
     trickEffects: [
       { kind: "DESTROY_STRONGEST_ENEMY_UNIT" },
-      { kind: "DRAW_CARDS", amount: 2 },
+      { kind: "DRAW_BUFFED_CARD", attack: 2, health: 2 },
+    ],
+  },
+  ult_invierno: {
+    id: "ult_invierno",
+    name: "Invierno",
+    type: "TRUCO",
+    tier: "ULTIMATE_TRUCO",
+    cost: 1,
+    description: "Congela a todas las unidades enemigas.",
+    accentColor: "cyan",
+    targetType: "NONE",
+    trickEffects: [{ kind: "FREEZE_ALL_ENEMY_UNITS" }],
+  },
+  ult_infinito: {
+    id: "ult_infinito",
+    name: "Infinito",
+    type: "TRUCO",
+    tier: "ULTIMATE_TRUCO",
+    cost: 1,
+    description: "Tu jugador no podrá sufrir daños este turno y robas 1 carta.",
+    accentColor: "amber",
+    targetType: "NONE",
+    trickEffects: [
+      { kind: "GRANT_HERO_IMMUNITY_THIS_TURN" },
+      { kind: "DRAW_CARDS", amount: 1 },
     ],
   },
 
@@ -413,31 +473,32 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     type: "TRUCO",
     tier: "APOYO_TRUCO",
     cost: 1,
-    description:
-      "Robas 1 carta, ganas +2 de energía este turno y tus aliados ganan +1/+1.",
+    description: "Robas 2 cartas y ganas +2 de energía este turno.",
     accentColor: "amber",
     targetType: "NONE",
     trickEffects: [
-      { kind: "DRAW_CARDS", amount: 1 },
+      { kind: "DRAW_CARDS", amount: 2 },
       { kind: "GAIN_ENERGY", amount: 2 },
-      { kind: "BUFF_ALL_ALLIES", attack: 1, health: 1 },
     ],
   },
 };
 
 export const ULTIMATE_OPTIONS: CardDefinition[] = [
-  CARD_CATALOG.ult_solar_cataclysm,
-  CARD_CATALOG.ult_aegis_protocol,
-  CARD_CATALOG.ult_void_execution,
+  CARD_CATALOG.ult_cataclismo,
+  CARD_CATALOG.ult_protocolo,
+  CARD_CATALOG.ult_juicio,
+  CARD_CATALOG.ult_invierno,
+  CARD_CATALOG.ult_infinito,
 ];
 
 export const DEFAULT_SUPPORT_CARD_ID = "apoyo_tactical_reserve";
 
 /**
- * Mazo balanceado de 40 cartas usando los 14 personajes + trucos + entornos.
+ * Mazo balanceado de 40 cartas:
+ * 24 Personajes (los 14) + 11 Trucos (los 9) + 5 Entornos (los 5) = 40
  */
 export const DEFAULT_DECK_LIST: string[] = [
-  // 26 Personajes (los 14 personajes representados)
+  // 24 Personajes
   "pollo", "pollo",
   "corzeo", "corzeo",
   "flyer", "flyer",
@@ -448,24 +509,28 @@ export const DEFAULT_DECK_LIST: string[] = [
   "marseo", "marseo",
   "medico_calmante", "medico_calmante",
   "asesin", "asesin",
-  "bastion_orbital", "bastion_orbital",
-  "coloso_magma", "coloso_magma",
+  "bastion_orbital",
+  "coloso_magma",
   "yeti",
   "titanium",
 
-  // 8 Trucos instantáneos + 6 Entornos = 14 Trucos (total 40)
-  "quick_spark", "quick_spark",
-  "nano_stim", "nano_stim",
-  "healing_pulse",
-  "orbital_bolt",
-  "tactical_surge",
-  "fortify_line",
-  "env_seismic_rift",
-  "env_mist_sanctuary",
-  "env_gravity_field",
-  "env_overload_core",
-  "env_toxic_swamp",
-  "env_aether_spring",
+  // 11 Trucos estándar (todos representados)
+  "chispa_precisa", "chispa_precisa",
+  "pulso", "pulso",
+  "hierrizar",
+  "furtivador",
+  "sobrecarga",
+  "descarga",
+  "trampolin",
+  "adrenalina",
+  "meteoro",
+
+  // 5 Entornos (todos representados)
+  "env_grieta_sismica",
+  "env_santuario",
+  "env_niebla",
+  "env_nucleo_carga",
+  "env_espinas",
 ];
 
 export function getCardDefinition(cardId: string): CardDefinition {

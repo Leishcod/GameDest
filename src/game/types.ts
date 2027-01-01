@@ -5,6 +5,7 @@ export type LaneEnvironment = "VOLCANO" | "NEUTRAL" | "HEALING_LAKE";
 
 export type CardType = "PERSONAJE" | "TRUCO";
 export type CardSubcategory = "ENTORNO";
+export type EnvironmentScope = "ALLY" | "NEUTRAL"; // (A) Apoyo al dueño | (N) Neutro
 export type SpecialCardTier = "STANDARD" | "ULTIMATE_TRUCO" | "APOYO_TRUCO";
 export type CardAccent =
   | "amber"
@@ -19,20 +20,21 @@ export type TrickTargetType =
   | "ALLY_UNIT"
   | "ENEMY_UNIT"
   | "ANY_UNIT"
+  | "ALLY_UNIT_OR_HERO"
   | "CENTRAL_LANE";
 
 export type LaneEnvironmentEffect =
-  | { kind: "COMBAT_START_DAMAGE"; amount: number }
-  | { kind: "COMBAT_START_BUFF_ATTACK"; amount: number }
-  | { kind: "END_TURN_BUFF"; attack: number; health: number }
-  | { kind: "END_TURN_DAMAGE"; amount: number }
-  | { kind: "END_TURN_HEAL_HERO"; amount: number }
-  | { kind: "PASSIVE_ATTACK_DELTA"; amount: number };
+  | { kind: "COMBAT_START_DAMAGE_ALL"; amount: number } // Grieta Sísmica (N)
+  | { kind: "PASSIVE_ALLY_BUFF"; attack: number; health: number } // Santuario (A)
+  | { kind: "PASSIVE_ENEMY_DEBUFF"; attack: number; health: number } // Niebla (A)
+  | { kind: "COMBAT_START_ALLY_BUFF_ATTACK"; amount: number } // Núcleo de carga (A)
+  | { kind: "COMBAT_START_ENEMY_DAMAGE"; amount: number }; // Espinas (A)
 
 export interface ActiveLaneEnvironment {
   cardId: string;
   name: string;
   shortLabel: string;
+  scope: EnvironmentScope;
   accentColor: CardAccent;
   effect: LaneEnvironmentEffect;
   placedBy: PlayerId;
@@ -50,11 +52,22 @@ export type CardEffect =
   | { kind: "DAMAGE_OPPOSING_UNIT"; amount: number }
   | { kind: "DESTROY_STRONGEST_ENEMY_UNIT" }
   | { kind: "SUMMON_TOKENS"; cardId: string; count: number }
-  // Nuevos efectos de los 14 personajes
+  // Efectos de personajes
   | { kind: "HEAL_TEAM_IF_IN_ENVIRONMENT"; amount: number }
   | { kind: "BONUS_ATTACK_SELF" }
   | { kind: "GRANT_IMMUNITY_THIS_TURN" }
-  | { kind: "FREEZE_OPPOSING_UNIT" };
+  | { kind: "FREEZE_OPPOSING_UNIT" }
+  // Nuevos efectos de trucos
+  | { kind: "BONUS_ATTACK_TARGET" } // Adrenalina
+  | { kind: "DAMAGE_ADJACENT_ENEMIES"; amount: number } // Meteoro (línea + costados)
+  | { kind: "BOUNCE_TO_DECK" } // Trampolín (rebota al mazo rival)
+  | { kind: "HEAL_ALLY_OR_HERO"; amount: number } // Hierrizar (+3 jugador o aliado)
+  | { kind: "MOVE_ALLY_UNIT" } // Furtivador (mueve aliado a otra línea)
+  // Nuevos efectos de Ultimates
+  | { kind: "DEBUFF_ALL_ENEMY_UNITS"; attack: number; health: number } // Cataclismo (-2/-2)
+  | { kind: "FREEZE_ALL_ENEMY_UNITS" } // Invierno
+  | { kind: "GRANT_HERO_IMMUNITY_THIS_TURN" } // Infinito
+  | { kind: "DRAW_BUFFED_CARD"; attack: number; health: number }; // Juicio (+2/+2 a la carta robada)
 
 export interface CardDefinition {
   id: string;
@@ -69,15 +82,15 @@ export interface CardDefinition {
   accentColor: CardAccent;
   imageUrl?: string;
   targetType?: TrickTargetType;
-  /** Palabras clave predeterminadas y reutilizables */
-  protection?: number; // Protección x
-  focus?: number; // Focus x
-  onHealGainHealth?: number; // Pasiva estilo Bastión Orbital (+x vida cuando cualquiera se cure)
-  onHeroDamageDraw?: number; // Pasiva estilo Taxer (roba x carta al dañar al héroe rival)
+  protection?: number;
+  focus?: number;
+  onHealGainHealth?: number;
+  onHeroDamageDraw?: number;
   onPlayEffect?: CardEffect;
   trickEffects?: CardEffect[];
   environmentConfig?: {
     shortLabel: string;
+    scope: EnvironmentScope;
     effect: LaneEnvironmentEffect;
   };
 }
@@ -85,8 +98,10 @@ export interface CardDefinition {
 export interface CardInstance {
   instanceId: string;
   cardId: string;
-  /** Sobrescribe el coste (ej. 1 de energía para cartas especiales guardadas en mano). */
   costOverride?: number;
+  /** Bonos permanentes en mano (ej. carta robada por Juicio: +2/+2) */
+  bonusAttack?: number;
+  bonusHealth?: number;
 }
 
 export interface BoardUnit {
@@ -107,7 +122,6 @@ export interface BoardUnit {
   immuneThisTurn: boolean;
   onHealGainHealth: number;
   onHeroDamageDraw: number;
-  /** Veces que esta unidad ya recibió el beneficio del Lago Curativo (máx. 3) */
   lakeHealCount: number;
 }
 
@@ -133,7 +147,7 @@ export type ConjurationChoice =
 
 export interface CombatProgress {
   volcanoApplied: boolean;
-  nextLane: number; // 0..4, 5 = terminado
+  nextLane: number;
   activeLane: LaneIndex | null;
 }
 
@@ -172,6 +186,10 @@ export interface GameLogEntry {
 export interface PlayTarget {
   lane?: LaneIndex;
   owner?: PlayerId;
+  /** Para Hierrizar al jugador */
+  hero?: PlayerId;
+  /** Para Furtivador (línea de destino) */
+  destinationLane?: LaneIndex;
 }
 
 export interface GameState {
@@ -182,7 +200,6 @@ export interface GameState {
   activePlayer: PlayerId | null;
   players: Record<PlayerId, PlayerState>;
   board: Record<PlayerId, (BoardUnit | null)[]>;
-  /** Entornos activos colocados en Col. 2, 3 o 4 (índices 1, 2, 3). Nuevo reemplaza al anterior. */
   laneEnvironments: (ActiveLaneEnvironment | null)[];
   combat: CombatProgress;
   conjurationPause: ConjurationPauseState | null;
@@ -192,7 +209,6 @@ export interface GameState {
   nextUid: number;
 }
 
-/** Acciones serializables listas para sincronizarse por Supabase Realtime */
 export type GameAction =
   | {
       type: "PLAY_CARD";

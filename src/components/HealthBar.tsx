@@ -10,6 +10,8 @@ interface HealthBarProps {
   isActive: boolean;
   isAI?: boolean;
   isHit?: boolean;
+  canDropHeal?: boolean;
+  onDropHeal?: (instanceId: string) => void;
 }
 
 export function HealthBar({
@@ -17,6 +19,8 @@ export function HealthBar({
   isActive,
   isAI = false,
   isHit = false,
+  canDropHeal = false,
+  onDropHeal,
 }: HealthBarProps) {
   const totalScale = GAME_CONSTANTS.INITIAL_HP;
   const hpPercent = Math.max(0, Math.min(100, (player.hp / totalScale) * 100));
@@ -30,12 +34,27 @@ export function HealthBar({
 
   return (
     <div
+      onDragOver={(e) => {
+        if (canDropHeal) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+        }
+      }}
+      onDrop={(e) => {
+        if (canDropHeal && onDropHeal) {
+          e.preventDefault();
+          const id = e.dataTransfer.getData("text/plain");
+          if (id) onDropHeal(id);
+        }
+      }}
       className={`cosmic-panel flex items-center gap-3 rounded-xl px-3.5 py-2 transition-[border-color,box-shadow] duration-200 ${
-        isHit
-          ? "animate-hit-shake !border-rose-400 shadow-[0_0_24px_rgba(244,63,94,0.35)]"
-          : isActive
-            ? "!border-[#c084fc]/70 shadow-[0_0_20px_rgba(108,92,231,0.22)]"
-            : ""
+        canDropHeal
+          ? "!border-cyan-400 bg-cyan-500/15 shadow-[0_0_24px_rgba(56,189,248,0.35)]"
+          : isHit
+            ? "animate-hit-shake !border-rose-400 shadow-[0_0_24px_rgba(244,63,94,0.35)]"
+            : isActive
+              ? "!border-[#c084fc]/70 shadow-[0_0_20px_rgba(108,92,231,0.22)]"
+              : ""
       }`}
     >
       {/* Nombre + HP */}

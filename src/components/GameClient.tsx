@@ -8,6 +8,7 @@ import {
   getValidDropTargets,
 } from "@/game/engine";
 import {
+  BoardUnit,
   ConjurationChoice,
   GameState,
   LaneIndex,
@@ -16,16 +17,14 @@ import {
   PlayTarget,
   TurnPhase,
 } from "@/game/types";
-import {
-  ArrowRight,
-  RotateCcw,
-  ScrollText,
-  ShieldAlert,
-  Swords,
-  Trophy,
-} from "lucide-react";
+import { RotateCcw, ScrollText, ShieldAlert, Trophy } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Board, CombatAnimState } from "./Board";
+import {
+  Board,
+  CombatAnimState,
+  DyingUnitGhost,
+  PendingMoveState,
+} from "./Board";
 import {
   CardInspectorModal,
   InspectedCardTarget,
@@ -64,7 +63,17 @@ export function GameClient() {
   const [draggedCardId, setDraggedCardId] = useState<string | null>(null);
   const [inspected, setInspected] = useState<InspectedCardTarget | null>(null);
   const [combatAnim, setCombatAnim] = useState<CombatAnimState | null>(null);
+  const [pendingMove, setPendingMove] = useState<PendingMoveState | null>(null);
   const [hitHero, setHitHero] = useState<PlayerId | null>(null);
+  const [dyingUnits, setDyingUnits] = useState<Record<string, DyingUnitGhost>>(
+    {}
+  );
+  const [damagePopups, setDamagePopups] = useState<Record<string, number>>({});
+
+  const prevBoardRef = useRef<Record<PlayerId, (BoardUnit | null)[]>>({
+    human: [null, null, null, null, null],
+    ai: [null, null, null, null, null],
+  });
 
   const prevHpRef = useRef<{ human: number; ai: number }>({
     human: GAME_CONSTANTS.INITIAL_HP,
@@ -93,6 +102,79 @@ export function GameClient() {
       setHitHero(damaged);
       const t = setTimeout(() => setHitHero(null), 400);
       return () => clearTimeout(t);
+    }
+  }, [state]);
+
+  // Detectar daño y muerte de unidades en el tablero para animarlos en tiempo real
+  useEffect(() => {
+    if (!state) {
+      prevBoardRef.current = {
+        human: [null, null, null, null, null],
+        ai: [null, null, null, null, null],
+      };
+      return;
+    }
+
+    const prevBoard = prevBoardRef.current;
+    const newDeaths: Record<string, DyingUnitGhost> = {};
+    const newHits: Record<string, number> = {};
+
+    for (const pid of ["human", "ai"] as PlayerId[]) {
+      for (let lane = 0; lane < GAME_CONSTANTS.BOARD_COLUMNS; lane++) {
+        const prevUnit = prevBoard[pid][lane];
+        const currUnit = state.board[pid][lane];
+        const key = `${pid}_${lane}`;
+
+        if (prevUnit && !currUnit) {
+          // Verificar que no fue movida por Furtivador a otro carril
+          const movedElsewhere = state.board[pid].some(
+            (u) => u && u.instanceId === prevUnit.instanceId
+          );
+          if (!movedElsewhere) {
+            newDeaths[key] = {
+              unit: prevUnit,
+              damageTaken: Math.max(1, prevUnit.health),
+            };
+          }
+        } else if (
+          prevUnit &&
+          currUnit &&
+          prevUnit.instanceId === currUnit.instanceId &&
+          currUnit.health < prevUnit.health
+        ) {
+          newHits[key] = prevUnit.health - currUnit.health;
+        }
+      }
+    }
+
+    prevBoardRef.current = {
+      human: state.board.human.map((u) => (u ? { ...u } : null)),
+      ai: state.board.ai.map((u) => (u ? { ...u } : null)),
+    };
+
+    const deathKeys = Object.keys(newDeaths);
+    const hitKeys = Object.keys(newHits);
+
+    if (deathKeys.length > 0) {
+      setDyingUnits((prev) => ({ ...prev, ...newDeaths }));
+      setTimeout(() => {
+        setDyingUnits((prev) => {
+          const copy = { ...prev };
+          for (const k of deathKeys) delete copy[k];
+          return copy;
+        });
+      }, 560);
+    }
+
+    if (hitKeys.length > 0) {
+      setDamagePopups((prev) => ({ ...prev, ...newHits }));
+      setTimeout(() => {
+        setDamagePopups((prev) => {
+          const copy = { ...prev };
+          for (const k of hitKeys) delete copy[k];
+          return copy;
+        });
+      }, 680);
     }
   }, [state]);
 
@@ -228,13 +310,27 @@ export function GameClient() {
     return <StartScreen onStartGame={handleStartGame} />;
   }
 
-  const canHumanPass =
-    state.activePlayer === "human" &&
-    state.conjurationPause === null &&
-    state.phase !== "COMBAT" &&
-    state.phase !== "GAME_OVER";
-
   const handlePlayCard = (instanceId: string, target?: PlayTarget) => {
+    if (state) {
+      const vt = getValidDropTargets(state, "human", instanceId);
+      if (
+        vt.requiresDestinationLane &&
+        target?.lane !== undefined &&
+        target.destinationLane === undefined
+      ) {
+        const emptyLanes = state.board.human
+          .map((u, idx) => (u === null ? (idx as LaneIndex) : null))
+          .filter((x): x is LaneIndex => x !== null);
+        if (emptyLanes.length === 1) {
+          target = { ...target, destinationLane: emptyLanes[0] };
+        } else if (emptyLanes.length > 1) {
+          setPendingMove({ instanceId, fromLane: target.lane });
+          setDraggedCardId(null);
+          return;
+        }
+      }
+    }
+
     setState((prev) =>
       prev
         ? applyGameAction(prev, {
@@ -246,10 +342,21 @@ export function GameClient() {
         : prev
     );
     setDraggedCardId(null);
+    setPendingMove(null);
+  };
+
+  const handleSelectMoveDestination = (destLane: LaneIndex) => {
+    if (!pendingMove) return;
+    handlePlayCard(pendingMove.instanceId, {
+      owner: "human",
+      lane: pendingMove.fromLane,
+      destinationLane: destLane,
+    });
   };
 
   const handlePass = () => {
     setDraggedCardId(null);
+    setPendingMove(null);
     setState((prev) =>
       prev
         ? applyGameAction(prev, { type: "PASS_PHASE", playerId: "human" })
@@ -304,27 +411,6 @@ export function GameClient() {
           </div>
 
           <div className="flex items-center gap-2">
-            {state.phase === "COMBAT" ? (
-              <span className="inline-flex items-center gap-1.5 px-2 font-display text-xs font-bold text-amber-300">
-                <Swords className="h-3.5 w-3.5 animate-pulse" />
-                Combate
-              </span>
-            ) : (
-              <button
-                type="button"
-                disabled={!canHumanPass}
-                onClick={handlePass}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 font-display text-xs font-extrabold uppercase tracking-wider ${
-                  canHumanPass
-                    ? "btn-cosmic cursor-pointer"
-                    : "cursor-not-allowed bg-white/[0.04] text-slate-500"
-                }`}
-              >
-                {canHumanPass ? "Pasar" : "Turno IA"}
-                {canHumanPass && <ArrowRight className="h-3.5 w-3.5" />}
-              </button>
-            )}
-
             <button
               type="button"
               onClick={handleRematch}
@@ -353,6 +439,20 @@ export function GameClient() {
         </div>
       )}
 
+      {/* Banner de selección de línea destino para Furtivador */}
+      {pendingMove && (
+        <div className="flex shrink-0 items-center justify-between gap-2 rounded-xl border border-[#c084fc]/60 bg-[#6c5ce7]/20 px-4 py-1.5 font-display text-xs font-bold text-[#e9d5ff]">
+          <span>Elige una línea libre de tu tablero para mover la unidad.</span>
+          <button
+            type="button"
+            onClick={() => setPendingMove(null)}
+            className="cursor-pointer rounded-lg bg-white/10 px-2.5 py-0.5 text-[11px] hover:bg-white/20"
+          >
+            Cancelar
+          </button>
+        </div>
+      )}
+
       {/* Layout principal: Arena + Historial */}
       <div className="grid min-h-0 flex-1 gap-2.5 xl:grid-cols-[1fr_250px]">
         <div className="flex min-h-0 flex-col gap-2">
@@ -369,9 +469,18 @@ export function GameClient() {
             activeCardId={draggedCardId}
             validTargets={validTargets}
             combatAnim={combatAnim}
+            pendingMove={pendingMove}
+            dyingUnits={dyingUnits}
+            damagePopups={damagePopups}
             onDropPlay={handlePlayCard}
-            onInspectUnit={(unit, effectiveAttack) =>
-              setInspected({ kind: "UNIT", unit, effectiveAttack })
+            onSelectMoveDestination={handleSelectMoveDestination}
+            onInspectUnit={(unit, effectiveAttack, effectiveHealth) =>
+              setInspected({
+                kind: "UNIT",
+                unit,
+                effectiveAttack,
+                effectiveHealth,
+              })
             }
           />
 
@@ -380,6 +489,8 @@ export function GameClient() {
             isFirstThisTurn={state.firstPlayer === "human"}
             isActive={state.activePlayer === "human"}
             isHit={hitHero === "human"}
+            canDropHeal={validTargets?.heroTarget === "human"}
+            onDropHeal={(id) => handlePlayCard(id, { hero: "human" })}
           />
 
           <Hand
@@ -392,6 +503,7 @@ export function GameClient() {
             onInspectCard={(instance) =>
               setInspected({ kind: "HAND", instance })
             }
+            onPass={handlePass}
           />
         </div>
 

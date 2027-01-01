@@ -39,10 +39,40 @@ export function isLaneEnvironment(state: GameState, lane: LaneIndex): boolean {
 
 export function getEffectiveAttack(state: GameState, unit: BoardUnit): number {
   const env = state.laneEnvironments[unit.lane];
-  if (env && env.effect.kind === "PASSIVE_ATTACK_DELTA") {
-    return Math.max(0, unit.attack + env.effect.amount);
+  if (!env) return unit.attack;
+
+  if (
+    env.effect.kind === "PASSIVE_ALLY_BUFF" &&
+    env.placedBy === unit.owner
+  ) {
+    return unit.attack + env.effect.attack;
+  }
+  if (
+    env.effect.kind === "PASSIVE_ENEMY_DEBUFF" &&
+    env.placedBy !== unit.owner
+  ) {
+    return Math.max(0, unit.attack - env.effect.attack);
   }
   return unit.attack;
+}
+
+export function getEffectiveHealth(state: GameState, unit: BoardUnit): number {
+  const env = state.laneEnvironments[unit.lane];
+  if (!env) return unit.health;
+
+  if (
+    env.effect.kind === "PASSIVE_ALLY_BUFF" &&
+    env.placedBy === unit.owner
+  ) {
+    return unit.health + env.effect.health;
+  }
+  if (
+    env.effect.kind === "PASSIVE_ENEMY_DEBUFF" &&
+    env.placedBy !== unit.owner
+  ) {
+    return unit.health - env.effect.health;
+  }
+  return unit.health;
 }
 
 function shuffleArray<T>(items: T[]): T[] {
@@ -69,6 +99,25 @@ function addLog(state: GameState, text: string, tone: LogTone = "info"): void {
   });
   if (state.logs.length > 60) {
     state.logs.length = 60;
+  }
+}
+
+function cleanupZeroHealthUnits(state: GameState, reason?: string): void {
+  for (const pid of ["human", "ai"] as PlayerId[]) {
+    for (let i = 0; i < GAME_CONSTANTS.BOARD_COLUMNS; i++) {
+      const unit = state.board[pid][i];
+      if (!unit) continue;
+      if (getEffectiveHealth(state, unit) <= 0) {
+        state.board[pid][i] = null;
+        addLog(
+          state,
+          reason
+            ? `${reason}: ${unit.name} (Col. ${i + 1}) muere al instante.`
+            : `${unit.name} (Col. ${i + 1}) queda en 0 de vida y muere.`,
+          "combat"
+        );
+      }
+    }
   }
 }
 
@@ -210,6 +259,8 @@ export interface ValidTargetsInfo {
   anyBoardDrop: boolean;
   slots: Array<{ owner: PlayerId; lane: LaneIndex }>;
   centralLanes: LaneIndex[];
+  heroTarget: PlayerId | null;
+  requiresDestinationLane: boolean;
 }
 
 export function getValidDropTargets(
@@ -217,21 +268,24 @@ export function getValidDropTargets(
   playerId: PlayerId,
   instanceId: string
 ): ValidTargetsInfo {
+  const empty: ValidTargetsInfo = {
+    canPlay: false,
+    anyBoardDrop: false,
+    slots: [],
+    centralLanes: [],
+    heroTarget: null,
+    requiresDestinationLane: false,
+  };
+
   const player = state.players[playerId];
   const card = player.hand.find((c) => c.instanceId === instanceId);
-  if (!card) {
-    return { canPlay: false, anyBoardDrop: false, slots: [], centralLanes: [] };
-  }
+  if (!card) return empty;
 
   const def = getCardDefinition(card.cardId);
-  if (!isCardTypeAllowedInPhase(state, playerId, def.type)) {
-    return { canPlay: false, anyBoardDrop: false, slots: [], centralLanes: [] };
-  }
+  if (!isCardTypeAllowedInPhase(state, playerId, def.type)) return empty;
 
   const cost = getCardCost(card);
-  if (player.energy < cost) {
-    return { canPlay: false, anyBoardDrop: false, slots: [], centralLanes: [] };
-  }
+  if (player.energy < cost) return empty;
 
   if (def.type === "PERSONAJE") {
     const slots: Array<{ owner: PlayerId; lane: LaneIndex }> = [];
@@ -241,24 +295,41 @@ export function getValidDropTargets(
       }
     }
     return {
+      ...empty,
       canPlay: slots.length > 0,
-      anyBoardDrop: false,
       slots,
-      centralLanes: [],
     };
   }
 
   const targetType = def.targetType ?? "NONE";
+  const isMoveTrick = Boolean(
+    def.trickEffects?.some((e) => e.kind === "MOVE_ALLY_UNIT")
+  );
+
   if (targetType === "NONE") {
-    return { canPlay: true, anyBoardDrop: true, slots: [], centralLanes: [] };
+    return { ...empty, canPlay: true, anyBoardDrop: true };
   }
 
   if (targetType === "CENTRAL_LANE") {
     return {
+      ...empty,
       canPlay: true,
-      anyBoardDrop: false,
-      slots: [],
       centralLanes: [...GAME_CONSTANTS.CENTRAL_LANE_INDICES],
+    };
+  }
+
+  if (targetType === "ALLY_UNIT_OR_HERO") {
+    const slots: Array<{ owner: PlayerId; lane: LaneIndex }> = [];
+    for (let i = 0; i < GAME_CONSTANTS.BOARD_COLUMNS; i++) {
+      if (state.board[playerId][i] !== null) {
+        slots.push({ owner: playerId, lane: i as LaneIndex });
+      }
+    }
+    return {
+      ...empty,
+      canPlay: true,
+      slots,
+      heroTarget: playerId,
     };
   }
 
@@ -266,6 +337,11 @@ export function getValidDropTargets(
   const slots: Array<{ owner: PlayerId; lane: LaneIndex }> = [];
 
   if (targetType === "ALLY_UNIT" || targetType === "ANY_UNIT") {
+    // Si es Furtivador, necesita al menos 1 carril libre propio para mover
+    if (isMoveTrick) {
+      const hasEmpty = state.board[playerId].some((u) => u === null);
+      if (!hasEmpty) return empty;
+    }
     for (let i = 0; i < GAME_CONSTANTS.BOARD_COLUMNS; i++) {
       if (state.board[playerId][i] !== null) {
         slots.push({ owner: playerId, lane: i as LaneIndex });
@@ -281,10 +357,10 @@ export function getValidDropTargets(
   }
 
   return {
+    ...empty,
     canPlay: slots.length > 0,
-    anyBoardDrop: false,
     slots,
-    centralLanes: [],
+    requiresDestinationLane: isMoveTrick,
   };
 }
 
@@ -323,10 +399,6 @@ function drawCards(
   return true;
 }
 
-/**
- * Pasiva de Bastión Orbital: cuando cualquier personaje o jugador se cura,
- * cada Bastión Orbital en el tablero obtiene +1 de vida extra por cada entidad curada.
- */
 function notifyHealEvent(state: GameState, healedCount: number): void {
   if (healedCount <= 0) return;
   for (const pid of ["human", "ai"] as PlayerId[]) {
@@ -338,7 +410,7 @@ function notifyHealEvent(state: GameState, healedCount: number): void {
       u.maxHealth = Math.max(u.maxHealth, u.health);
       addLog(
         state,
-        `${u.name} (Col. ${i + 1}) gana +${bonus} Vida por curación → ${u.attack}/${u.health}.`,
+        `${u.name} (Col. ${i + 1}) gana +${bonus} Vida por curación → ${getEffectiveAttack(state, u)}/${getEffectiveHealth(state, u)}.`,
         "lake"
       );
     }
@@ -368,9 +440,6 @@ function healUnit(state: GameState, unit: BoardUnit, amount: number): void {
   notifyHealEvent(state, 1);
 }
 
-/**
- * Aplica daño a una unidad respetando Inmunidad de turno (Titanium) y Protección x.
- */
 function applyUnitDamage(
   state: GameState,
   owner: PlayerId,
@@ -402,7 +471,7 @@ function applyUnitDamage(
   }
 
   unit.health -= finalDamage;
-  if (unit.health <= 0) {
+  if (getEffectiveHealth(state, unit) <= 0) {
     state.board[owner][lane] = null;
     addLog(
       state,
@@ -414,16 +483,12 @@ function applyUnitDamage(
 
   addLog(
     state,
-    `${sourceText}: ${unit.name} recibe ${finalDamage} daño (${unit.attack}/${unit.health}).`,
+    `${sourceText}: ${unit.name} recibe ${finalDamage} daño (${getEffectiveAttack(state, unit)}/${getEffectiveHealth(state, unit)}).`,
     tone
   );
   return { dealt: finalDamage, died: false };
 }
 
-/**
- * Aplica daño directo al jugador respetando Inmunidad de turno y Umbral de 10 HP.
- * Devuelve true si se infligió daño (> 0).
- */
 function applyHeroDamage(
   state: GameState,
   targetPlayerId: PlayerId,
@@ -495,18 +560,22 @@ function summonUnitInLane(
   owner: PlayerId,
   lane: LaneIndex,
   cardId: string,
-  instanceId?: string
+  instanceId?: string,
+  bonusAttack = 0,
+  bonusHealth = 0
 ): BoardUnit {
   const def = getCardDefinition(cardId);
+  const baseAtk = (def.attack ?? 1) + bonusAttack;
+  const baseHp = (def.health ?? 1) + bonusHealth;
   const unit: BoardUnit = {
     instanceId: instanceId ?? allocUid(state, `${owner}_u`),
     cardId: def.id,
     owner,
     lane,
     name: def.name,
-    attack: def.attack ?? 1,
-    health: def.health ?? 1,
-    maxHealth: def.health ?? 1,
+    attack: baseAtk,
+    health: baseHp,
+    maxHealth: baseHp,
     accentColor: def.accentColor,
     imageUrl: def.imageUrl,
     description: def.description,
@@ -547,7 +616,6 @@ function performDirectHeroAttack(
     resumeCombatLane
   );
 
-  // Pasiva de Taxer: al hacer daño directo al jugador rival, roba carta
   if (dealt && attacker.onHeroDamageDraw > 0 && state.phase !== "GAME_OVER") {
     if (drawCards(state, attacker.owner, attacker.onHeroDamageDraw)) {
       addLog(
@@ -556,6 +624,28 @@ function performDirectHeroAttack(
         "trick"
       );
     }
+  }
+}
+
+function performBonusAttack(
+  state: GameState,
+  attacker: BoardUnit,
+  resumePhase: TurnPhase
+): void {
+  const opponentId = getOpponent(attacker.owner);
+  const opposing = state.board[opponentId][attacker.lane];
+  if (opposing) {
+    const atk = getEffectiveAttack(state, attacker);
+    applyUnitDamage(
+      state,
+      opponentId,
+      attacker.lane,
+      atk,
+      `Ataque extra de ${attacker.name}`,
+      "combat"
+    );
+  } else {
+    performDirectHeroAttack(state, attacker, opponentId, resumePhase);
   }
 }
 
@@ -626,7 +716,7 @@ function executeCardEffect(
       unit.maxHealth = Math.max(unit.maxHealth, unit.health);
       addLog(
         state,
-        `${unit.name} (Col. ${target.lane + 1}) obtiene +${effect.attack}/+${effect.health} (${unit.attack}/${unit.health}).`,
+        `${unit.name} (Col. ${target.lane + 1}) obtiene +${effect.attack}/+${effect.health} (${getEffectiveAttack(state, unit)}/${getEffectiveHealth(state, unit)}).`,
         "trick"
       );
       break;
@@ -689,12 +779,10 @@ function executeCardEffect(
         const enemy = state.board[opponentId][i];
         if (!enemy) continue;
         const atk = getEffectiveAttack(state, enemy);
-        if (
-          atk > bestAttack ||
-          (atk === bestAttack && enemy.health > bestHealth)
-        ) {
+        const hp = getEffectiveHealth(state, enemy);
+        if (atk > bestAttack || (atk === bestAttack && hp > bestHealth)) {
           bestAttack = atk;
-          bestHealth = enemy.health;
+          bestHealth = hp;
           bestLane = i;
         }
       }
@@ -728,11 +816,11 @@ function executeCardEffect(
           `${state.players[casterId].name} invoca ${summoned} Dron(es) Táctico(s).`,
           "trick"
         );
+        cleanupZeroHealthUnits(state, "Entorno pasivo");
       }
       break;
     }
 
-    // === NUEVOS EFECTOS DE PERSONAJES ===
     case "HEAL_TEAM_IF_IN_ENVIRONMENT": {
       if (target?.lane === undefined) break;
       if (!isLaneEnvironment(state, target.lane)) break;
@@ -756,36 +844,21 @@ function executeCardEffect(
       if (target?.lane === undefined) break;
       const selfUnit = state.board[casterId][target.lane];
       if (!selfUnit) break;
-
-      const opposing = state.board[opponentId][target.lane];
-      if (opposing) {
-        const atk = getEffectiveAttack(state, selfUnit);
-        applyUnitDamage(
-          state,
-          opponentId,
-          target.lane,
-          atk,
-          `Ataque extra de ${selfUnit.name}`,
-          "combat"
-        );
-      } else {
-        performDirectHeroAttack(state, selfUnit, opponentId, resumePhase);
-      }
+      performBonusAttack(state, selfUnit, resumePhase);
       break;
     }
 
     case "GRANT_IMMUNITY_THIS_TURN": {
       if (target?.lane === undefined) break;
       const selfUnit = state.board[casterId][target.lane];
-      state.players[casterId].immuneThisTurn = true;
       if (selfUnit) {
         selfUnit.immuneThisTurn = true;
+        addLog(
+          state,
+          `${selfUnit.name} no podrá sufrir daños este turno.`,
+          "trick"
+        );
       }
-      addLog(
-        state,
-        `Titanium activa inmunidad: ni ${state.players[casterId].name} ni Titanium recibirán daño este turno.`,
-        "trick"
-      );
       break;
     }
 
@@ -798,6 +871,172 @@ function executeCardEffect(
         state,
         `Yeti congela a ${opposing.name} (Col. ${target.lane + 1}): no atacará en la pelea.`,
         "lake"
+      );
+      break;
+    }
+
+    // === NUEVOS EFECTOS DE TRUCOS ===
+    case "BONUS_ATTACK_TARGET": {
+      if (target?.owner === undefined || target.lane === undefined) break;
+      const unit = state.board[target.owner][target.lane];
+      if (!unit) break;
+      performBonusAttack(state, unit, resumePhase);
+      break;
+    }
+
+    case "DAMAGE_ADJACENT_ENEMIES": {
+      if (target?.lane === undefined) break;
+      const lanesToHit = [target.lane - 1, target.lane, target.lane + 1].filter(
+        (l): l is LaneIndex => l >= 0 && l < GAME_CONSTANTS.BOARD_COLUMNS
+      );
+      for (const l of lanesToHit) {
+        if (state.board[opponentId][l]) {
+          applyUnitDamage(
+            state,
+            opponentId,
+            l,
+            effect.amount,
+            `Meteoro (Col. ${l + 1})`,
+            "trick"
+          );
+        }
+      }
+      break;
+    }
+
+    case "BOUNCE_TO_DECK": {
+      if (target?.owner === undefined || target.lane === undefined) break;
+      const bounced = state.board[target.owner][target.lane];
+      if (!bounced) break;
+      state.board[target.owner][target.lane] = null;
+      const targetDeck = state.players[target.owner].deck;
+      const insertAt = Math.floor(Math.random() * (targetDeck.length + 1));
+      targetDeck.splice(insertAt, 0, {
+        instanceId: allocUid(state, `${target.owner}_b`),
+        cardId: bounced.cardId,
+      });
+      addLog(
+        state,
+        `Trampolín rebota a ${bounced.name} (Col. ${target.lane + 1}) de vuelta al mazo de ${state.players[target.owner].name}.`,
+        "trick"
+      );
+      break;
+    }
+
+    case "HEAL_ALLY_OR_HERO": {
+      if (target?.hero === casterId || target?.lane === undefined) {
+        healHero(state, casterId, effect.amount);
+        break;
+      }
+      const ally = state.board[casterId][target.lane];
+      if (ally) {
+        addLog(
+          state,
+          `Hierrizar cura +${effect.amount} Vida a ${ally.name} (Col. ${target.lane + 1}).`,
+          "lake"
+        );
+        healUnit(state, ally, effect.amount);
+      } else {
+        healHero(state, casterId, effect.amount);
+      }
+      break;
+    }
+
+    case "MOVE_ALLY_UNIT": {
+      if (target?.lane === undefined) break;
+      const unit = state.board[casterId][target.lane];
+      if (!unit) break;
+
+      let dest = target.destinationLane;
+      if (dest === undefined || state.board[casterId][dest] !== null) {
+        // Fallback: primer carril libre
+        const fallback = state.board[casterId].findIndex((u) => u === null);
+        if (fallback === -1) break;
+        dest = fallback as LaneIndex;
+      }
+
+      state.board[casterId][target.lane] = null;
+      unit.lane = dest;
+      state.board[casterId][dest] = unit;
+      addLog(
+        state,
+        `Furtivador mueve a ${unit.name} de Col. ${target.lane + 1} → Col. ${dest + 1}.`,
+        "trick"
+      );
+      cleanupZeroHealthUnits(state, "Entorno pasivo");
+      break;
+    }
+
+    // === NUEVOS EFECTOS DE ULTIMATES ===
+    case "DEBUFF_ALL_ENEMY_UNITS": {
+      for (let i = 0; i < GAME_CONSTANTS.BOARD_COLUMNS; i++) {
+        const enemy = state.board[opponentId][i];
+        if (!enemy) continue;
+        enemy.attack = Math.max(0, enemy.attack - effect.attack);
+        enemy.health -= effect.health;
+      }
+      addLog(
+        state,
+        `Cataclismo aplica -${effect.attack}/-${effect.health} a todos los enemigos.`,
+        "trick"
+      );
+      cleanupZeroHealthUnits(state, "Cataclismo");
+      break;
+    }
+
+    case "FREEZE_ALL_ENEMY_UNITS": {
+      let frozenCount = 0;
+      for (let i = 0; i < GAME_CONSTANTS.BOARD_COLUMNS; i++) {
+        const enemy = state.board[opponentId][i];
+        if (!enemy) continue;
+        enemy.frozen = true;
+        frozenCount++;
+      }
+      addLog(
+        state,
+        `Invierno congela a ${frozenCount} unidad(es) enemiga(s).`,
+        "lake"
+      );
+      break;
+    }
+
+    case "GRANT_HERO_IMMUNITY_THIS_TURN": {
+      state.players[casterId].immuneThisTurn = true;
+      addLog(
+        state,
+        `Infinito: ${state.players[casterId].name} no podrá sufrir daños este turno.`,
+        "trick"
+      );
+      break;
+    }
+
+    case "DRAW_BUFFED_CARD": {
+      const player = state.players[casterId];
+      const drawn = player.deck.shift();
+      if (!drawn) {
+        const winner = getOpponent(casterId);
+        state.winner = winner;
+        state.winReason = "DECK_OUT";
+        state.phase = "GAME_OVER";
+        state.activePlayer = null;
+        state.conjurationPause = null;
+        addLog(
+          state,
+          `${player.name} intentó robar sin cartas en su mazo. ¡${state.players[winner].name} gana!`,
+          "victory"
+        );
+        break;
+      }
+      const drawnDef = getCardDefinition(drawn.cardId);
+      if (drawnDef.type === "PERSONAJE") {
+        drawn.bonusAttack = (drawn.bonusAttack ?? 0) + effect.attack;
+        drawn.bonusHealth = (drawn.bonusHealth ?? 0) + effect.health;
+      }
+      player.hand.push(drawn);
+      addLog(
+        state,
+        `Juicio roba ${drawnDef.name}${drawnDef.type === "PERSONAJE" ? ` con +${effect.attack}/+${effect.health}` : ""}.`,
+        "trick"
       );
       break;
     }
@@ -838,14 +1077,24 @@ export function playCard(
       playerId,
       target.lane,
       def.id,
-      cardInstance.instanceId
+      cardInstance.instanceId,
+      cardInstance.bonusAttack ?? 0,
+      cardInstance.bonusHealth ?? 0
     );
 
     addLog(
       next,
-      `${player.name} despliega ${unit.name} (${unit.attack}/${unit.health}) en Col. ${target.lane + 1}.`,
+      `${player.name} despliega ${unit.name} (${getEffectiveAttack(next, unit)}/${Math.max(0, getEffectiveHealth(next, unit))}) en Col. ${target.lane + 1}.`,
       "info"
     );
+
+    // Verificar muerte instantánea por entorno pasivo (ej. Niebla -1/-1 sobre unidad de 1 HP)
+    if (getEffectiveHealth(next, unit) <= 0) {
+      const envName =
+        next.laneEnvironments[target.lane]?.name ?? "Entorno pasivo";
+      cleanupZeroHealthUnits(next, envName);
+      return next;
+    }
 
     if (def.onPlayEffect) {
       executeCardEffect(
@@ -878,6 +1127,7 @@ export function playCard(
       cardId: def.id,
       name: def.name,
       shortLabel: def.environmentConfig.shortLabel,
+      scope: def.environmentConfig.scope,
       accentColor: def.accentColor,
       effect: def.environmentConfig.effect,
       placedBy: playerId,
@@ -897,6 +1147,20 @@ export function playCard(
       );
     }
 
+    // Si Niebla deja a una unidad enemiga en 0 HP (o si se reemplaza Santuario), muere al instante
+    cleanupZeroHealthUnits(next, def.name);
+    return next;
+  }
+
+  // TRUCO — Hierrizar (jugador o aliado)
+  if (targetType === "ALLY_UNIT_OR_HERO") {
+    player.energy -= cost;
+    player.hand.splice(cardIndex, 1);
+    addLog(next, `${player.name} juega ${def.name}.`, "trick");
+    for (const eff of def.trickEffects ?? []) {
+      if (next.phase === "GAME_OVER" || next.conjurationPause !== null) break;
+      executeCardEffect(next, playerId, eff, target, next.phase);
+    }
     return next;
   }
 
@@ -970,14 +1234,13 @@ export function stepCombat(state: GameState): GameState {
       const unit = next.board[pid][lane];
       if (!unit) continue;
       preCombatTriggered = true;
-      // Regla confirmada: Protección igual recibe +1 Daño del Volcán aunque absorba el 1 de daño
       unit.attack += GAME_CONSTANTS.VOLCANO_ATTACK_BONUS;
       applyUnitDamage(
         next,
         pid,
         lane,
         GAME_CONSTANTS.VOLCANO_HEALTH_PENALTY,
-        `Volcán (+1 Daño → ${unit.attack})`,
+        `Volcán (+1 Daño → ${getEffectiveAttack(next, unit)})`,
         "volcano"
       );
     }
@@ -986,7 +1249,8 @@ export function stepCombat(state: GameState): GameState {
       const env = next.laneEnvironments[cLane];
       if (!env) continue;
 
-      if (env.effect.kind === "COMBAT_START_DAMAGE") {
+      if (env.effect.kind === "COMBAT_START_DAMAGE_ALL") {
+        // Grieta Sísmica (N): daña a TODAS las unidades aquí
         for (const pid of [next.firstPlayer, next.secondPlayer]) {
           if (!next.board[pid][cLane]) continue;
           preCombatTriggered = true;
@@ -999,16 +1263,30 @@ export function stepCombat(state: GameState): GameState {
             "volcano"
           );
         }
-      } else if (env.effect.kind === "COMBAT_START_BUFF_ATTACK") {
-        for (const pid of [next.firstPlayer, next.secondPlayer]) {
-          const unit = next.board[pid][cLane];
-          if (!unit) continue;
+      } else if (env.effect.kind === "COMBAT_START_ALLY_BUFF_ATTACK") {
+        // Núcleo de carga (A): +2 Daño solo a la unidad del dueño
+        const ally = next.board[env.placedBy][cLane];
+        if (ally) {
           preCombatTriggered = true;
-          unit.attack += env.effect.amount;
+          ally.attack += env.effect.amount;
           addLog(
             next,
-            `${env.name} (Col. ${cLane + 1}): ${unit.name} gana +${env.effect.amount} Daño (${unit.attack}/${unit.health}).`,
+            `${env.name} (Col. ${cLane + 1}): ${ally.name} gana +${env.effect.amount} Daño (${getEffectiveAttack(next, ally)}/${getEffectiveHealth(next, ally)}).`,
             "trick"
+          );
+        }
+      } else if (env.effect.kind === "COMBAT_START_ENEMY_DAMAGE") {
+        // Espinas (A): -2 vida solo a la unidad enemiga del dueño
+        const enemyOwner = getOpponent(env.placedBy);
+        if (next.board[enemyOwner][cLane]) {
+          preCombatTriggered = true;
+          applyUnitDamage(
+            next,
+            enemyOwner,
+            cLane,
+            env.effect.amount,
+            `${env.name} (Col. ${cLane + 1})`,
+            "volcano"
           );
         }
       }
@@ -1117,44 +1395,7 @@ export function stepCombat(state: GameState): GameState {
     }
   }
 
-  // Paso 3: Fin de turno — Entornos centrales, Lago Curativo (Col. 5) y limpieza de estados de turno
-  for (const cLane of GAME_CONSTANTS.CENTRAL_LANE_INDICES) {
-    const env = next.laneEnvironments[cLane];
-    if (!env) continue;
-
-    if (env.effect.kind === "END_TURN_BUFF") {
-      for (const pid of [next.firstPlayer, next.secondPlayer]) {
-        const unit = next.board[pid][cLane];
-        if (!unit) continue;
-        unit.attack += env.effect.attack;
-        unit.health += env.effect.health;
-        unit.maxHealth = Math.max(unit.maxHealth, unit.health);
-        addLog(
-          next,
-          `${env.name} (Col. ${cLane + 1}): ${unit.name} gana +${env.effect.attack}/+${env.effect.health} → ${unit.attack}/${unit.health}.`,
-          "lake"
-        );
-      }
-    } else if (env.effect.kind === "END_TURN_DAMAGE") {
-      for (const pid of [next.firstPlayer, next.secondPlayer]) {
-        if (!next.board[pid][cLane]) continue;
-        applyUnitDamage(
-          next,
-          pid,
-          cLane,
-          env.effect.amount,
-          `${env.name} (Col. ${cLane + 1})`,
-          "volcano"
-        );
-      }
-    } else if (env.effect.kind === "END_TURN_HEAL_HERO") {
-      for (const pid of [next.firstPlayer, next.secondPlayer]) {
-        if (!next.board[pid][cLane]) continue;
-        healHero(next, pid, env.effect.amount);
-      }
-    }
-  }
-
+  // Paso 3: Fin de turno — Lago Curativo (Col. 5, máx. 3 veces) y limpieza de estados
   const lakeLane = GAME_CONSTANTS.HEALING_LAKE_LANE_INDEX;
   for (const pid of [next.firstPlayer, next.secondPlayer]) {
     const unit = next.board[pid][lakeLane];

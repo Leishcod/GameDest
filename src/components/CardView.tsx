@@ -2,8 +2,21 @@
 
 import { getCardDefinition } from "@/game/cards";
 import { getCardCost } from "@/game/engine";
-import { BoardUnit, CardAccent, CardDefinition, CardInstance } from "@/game/types";
+import {
+  BoardUnit,
+  CardAccent,
+  CardDefinition,
+  CardInstance,
+} from "@/game/types";
 import { Heart, Shield, Snowflake, Swords, Zap } from "lucide-react";
+import { CharacterSprite } from "./CharacterSprite";
+
+const FLOATING_UNITS = new Set([
+  "flyer",
+  "drone_token",
+  "bastion_orbital",
+  "taxer",
+]);
 
 const ACCENT_STYLES: Record<
   CardAccent,
@@ -93,22 +106,20 @@ export function HandCard({
 
       {/* Coste arriba a la derecha */}
       <div className="relative z-10 flex justify-end">
-        <span className="inline-flex items-center gap-0.5 rounded-lg bg-[#07070e]/90 px-1.5 py-0.5 font-display text-xs font-extrabold text-amber-300 ring-1 ring-amber-400/40">
+        <span className="inline-flex items-center gap-0.5 rounded-lg bg-[#07070e]/90 px-1.5 py-0.5 font-display text-xs font-extrabold text-amber-300 ring-1 ring-amber-400/45 shadow">
           <Zap className="h-3 w-3 fill-amber-400/50" />
           {cost}
         </span>
       </div>
 
-      {/* Centro: Imagen del personaje o Nombre centrado */}
+      {/* Centro: Sprite original para Personajes, o Nombre para Trucos */}
       <div
-        className={`relative z-10 my-1 flex flex-1 items-center justify-center rounded-xl bg-gradient-to-b px-1.5 text-center ${style.radial}`}
+        className={`relative z-10 my-0.5 flex flex-1 items-center justify-center rounded-xl bg-gradient-to-b px-1 text-center ${style.radial}`}
       >
-        {def.imageUrl ? (
-          <img
-            src={def.imageUrl}
-            alt={def.name}
-            className="h-full w-full rounded-lg object-contain"
-            draggable={false}
+        {def.type === "PERSONAJE" ? (
+          <CharacterSprite
+            cardId={def.id}
+            className="h-[88px] w-[88px] drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)] transition-transform duration-200 group-hover:scale-105"
           />
         ) : (
           <span className="line-clamp-3 font-display text-[13px] font-extrabold leading-tight tracking-tight text-white drop-shadow">
@@ -121,13 +132,25 @@ export function HandCard({
       <div className="relative z-10 flex items-center justify-between pt-1">
         {def.type === "PERSONAJE" ? (
           <>
-            <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-500/15 px-1.5 py-0.5 font-display text-xs font-extrabold text-amber-300">
+            <span
+              className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 font-display text-xs font-extrabold ${
+                instance.bonusAttack
+                  ? "bg-amber-400/25 text-amber-200 ring-1 ring-amber-400/50"
+                  : "bg-amber-500/15 text-amber-300"
+              }`}
+            >
               <Swords className="h-3 w-3" />
-              {def.attack}
+              {(def.attack ?? 0) + (instance.bonusAttack ?? 0)}
             </span>
-            <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-500/15 px-1.5 py-0.5 font-display text-xs font-extrabold text-emerald-300">
+            <span
+              className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 font-display text-xs font-extrabold ${
+                instance.bonusHealth
+                  ? "bg-emerald-400/25 text-emerald-200 ring-1 ring-emerald-400/50"
+                  : "bg-emerald-500/15 text-emerald-300"
+              }`}
+            >
               <Heart className="h-3 w-3 fill-emerald-400/35" />
-              {def.health}
+              {(def.health ?? 0) + (instance.bonusHealth ?? 0)}
             </span>
           </>
         ) : (
@@ -151,123 +174,164 @@ export function HandCard({
 interface BoardUnitCardProps {
   unit: BoardUnit;
   effectiveAttack?: number;
+  effectiveHealth?: number;
   isTargeted?: boolean;
   isCombatActive?: boolean;
   attackDirection?: "up" | "down" | null;
+  damagePopup?: number | null;
+  isDying?: boolean;
   onInspect?: () => void;
 }
 
+/**
+ * Personaje libre en el tablero (SIN marco de carta, estilo PvZ Heroes),
+ * con sombra en el suelo, animación idle/flotar, embestida de ataque y muerte en tiempo real.
+ */
 export function BoardUnitCard({
   unit,
   effectiveAttack,
+  effectiveHealth,
   isTargeted = false,
   isCombatActive = false,
   attackDirection = null,
+  damagePopup = null,
+  isDying = false,
   onInspect,
 }: BoardUnitCardProps) {
-  const style = ACCENT_STYLES[unit.accentColor];
-  const isDamaged = unit.health < unit.maxHealth;
   const shownAttack = effectiveAttack ?? unit.attack;
+  const shownHealth = effectiveHealth ?? unit.health;
   const isAttackReduced = shownAttack < unit.attack;
+  const isAttackBuffed = shownAttack > unit.attack;
+  const isDamaged = shownHealth < unit.maxHealth;
+  const isHealthBuffed = shownHealth > unit.health;
 
-  const animClass =
-    attackDirection === "up"
+  const isFloater = FLOATING_UNITS.has(unit.cardId);
+
+  const outerAnimClass = isDying
+    ? "animate-unit-death pointer-events-none"
+    : attackDirection === "up"
       ? "animate-attack-up"
       : attackDirection === "down"
         ? "animate-attack-down"
-        : "animate-card-deploy";
+        : damagePopup
+          ? "animate-hit-shake"
+          : "animate-card-deploy";
+
+  const idleClass =
+    unit.frozen || isDying || attackDirection
+      ? ""
+      : isFloater
+        ? "animate-unit-float"
+        : "animate-unit-idle";
 
   return (
     <div
       onClick={(e) => {
-        if (!isTargeted && onInspect) {
+        if (!isTargeted && !isDying && onInspect) {
           e.stopPropagation();
           onInspect();
         }
       }}
-      className={`relative flex h-full w-full max-w-[128px] cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border bg-gradient-to-b from-[#1b1832] via-[#110f23] to-[#0a0915] p-2 shadow-lg transition-[box-shadow,border-color] duration-200 ease-out hover:border-white/40 ${animClass} ${
-        unit.frozen
-          ? "border-cyan-300/80 shadow-[0_0_20px_rgba(34,211,238,0.3)]"
-          : unit.immuneThisTurn
-            ? "border-amber-300/85 shadow-[0_0_20px_rgba(251,191,36,0.3)]"
-            : style.border
-      } ${
-        isTargeted
-          ? "ring-2 ring-rose-400 shadow-[0_0_24px_rgba(244,63,94,0.45)]"
-          : ""
-      } ${
-        isCombatActive
-          ? "ring-2 ring-amber-400 shadow-[0_0_26px_rgba(251,191,36,0.45)]"
-          : ""
-      }`}
+      className={`relative flex h-full w-full max-w-[132px] cursor-pointer flex-col items-center justify-end pb-1 select-none ${outerAnimClass}`}
     >
-      {/* Indicadores mínimos de estado arriba a la derecha */}
-      {(unit.frozen || unit.immuneThisTurn || unit.protection > 0) && (
-        <div className="absolute right-1.5 top-1.5 z-10 flex items-center gap-1">
-          {unit.frozen && (
-            <Snowflake
-              className="h-3.5 w-3.5 text-cyan-300 drop-shadow"
-              aria-label="Congelado"
-            />
-          )}
-          {(unit.immuneThisTurn || unit.protection > 0) && (
-            <Shield
-              className={`h-3.5 w-3.5 drop-shadow ${
-                unit.immuneThisTurn
-                  ? "fill-amber-400/50 text-amber-300"
-                  : "text-slate-300"
-              }`}
-              aria-label={
-                unit.immuneThisTurn
-                  ? "Inmune este turno"
-                  : `Protección ${unit.protection}`
-              }
-            />
-          )}
-        </div>
+      {/* Popup flotante de daño recibido en tiempo real */}
+      {damagePopup !== null && damagePopup > 0 && (
+        <span className="animate-damage-float pointer-events-none absolute -top-2 z-30 font-display text-lg font-black text-rose-400 drop-shadow-[0_2px_8px_rgba(244,63,94,0.85)]">
+          -{damagePopup}
+        </span>
       )}
 
-      {/* Centro: Imagen o Nombre */}
-      <div
-        className={`flex flex-1 items-center justify-center rounded-xl bg-gradient-to-b px-1.5 text-center ${style.radial}`}
-      >
-        {unit.imageUrl ? (
-          <img
-            src={unit.imageUrl}
-            alt={unit.name}
-            className="h-full w-full rounded-lg object-contain"
-            draggable={false}
-          />
-        ) : (
-          <span className="line-clamp-3 font-display text-sm font-extrabold leading-tight tracking-tight text-white">
-            {unit.name}
-          </span>
+      {/* Indicadores mínimos de estado (Congelado / Protección / Inmune) */}
+      {(unit.frozen || unit.immuneThisTurn || unit.protection > 0) &&
+        !isDying && (
+          <div className="absolute right-0.5 top-0.5 z-20 flex items-center gap-1 rounded-full bg-[#07070e]/80 p-1 ring-1 ring-white/15">
+            {unit.frozen && (
+              <Snowflake
+                className="h-3.5 w-3.5 text-cyan-300"
+                aria-label="Congelado"
+              />
+            )}
+            {(unit.immuneThisTurn || unit.protection > 0) && (
+              <Shield
+                className={`h-3.5 w-3.5 ${
+                  unit.immuneThisTurn
+                    ? "fill-amber-400/50 text-amber-300"
+                    : "text-slate-200"
+                }`}
+                aria-label={
+                  unit.immuneThisTurn
+                    ? "Inmune este turno"
+                    : `Protección ${unit.protection}`
+                }
+              />
+            )}
+          </div>
         )}
+
+      {/* Aura de objetivo o combate activo (sin caja rectangular) */}
+      {(isTargeted || isCombatActive || unit.frozen || unit.immuneThisTurn) && (
+        <div
+          className={`pointer-events-none absolute inset-3 rounded-full blur-xl transition-opacity ${
+            isTargeted
+              ? "bg-rose-500/40"
+              : unit.frozen
+                ? "bg-cyan-400/35"
+                : unit.immuneThisTurn
+                  ? "bg-amber-400/35"
+                  : "bg-amber-400/25"
+          }`}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Personaje libre con movimiento continuo */}
+      <div
+        style={{ animationDelay: `${unit.lane * 260}ms` }}
+        className={`relative z-10 flex flex-1 items-center justify-center ${idleClass}`}
+      >
+        <CharacterSprite
+          cardId={unit.cardId}
+          className={`h-[104px] w-[104px] drop-shadow-[0_10px_14px_rgba(0,0,0,0.75)] transition-transform duration-150 hover:scale-105 ${
+            unit.frozen ? "brightness-110 saturate-75" : ""
+          }`}
+        />
       </div>
 
-      {/* Pie: Daño y Vida */}
-      <div className="mt-1.5 flex items-center justify-between">
-        <span
-          className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-display text-sm font-extrabold ${
-            isAttackReduced
-              ? "bg-slate-800/80 text-slate-400"
-              : "bg-amber-500/18 text-amber-300"
-          }`}
-        >
-          <Swords className="h-3.5 w-3.5" />
-          {shownAttack}
-        </span>
-        <span
-          className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-display text-sm font-extrabold ${
-            isDamaged
-              ? "bg-rose-500/20 text-rose-300"
-              : "bg-emerald-500/18 text-emerald-300"
-          }`}
-        >
-          <Heart className="h-3.5 w-3.5 fill-current/30" />
-          {unit.health}
-        </span>
-      </div>
+      {/* Sombra ovalada en el suelo del carril */}
+      <div
+        className="pointer-events-none -mt-3 mb-0.5 h-2.5 w-16 rounded-full bg-black/60 blur-[3px]"
+        aria-hidden="true"
+      />
+
+      {/* Stats flotantes a los pies del personaje (Daño y Vida) */}
+      {!isDying && (
+        <div className="relative z-20 flex w-full items-center justify-between px-1">
+          <span
+            className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 font-display text-xs font-extrabold shadow-md ring-1 ${
+              isAttackReduced
+                ? "bg-slate-900/95 text-slate-400 ring-white/15"
+                : isAttackBuffed
+                  ? "bg-amber-500/90 text-slate-950 ring-amber-200"
+                  : "bg-[#1a1308]/95 text-amber-300 ring-amber-400/55"
+            }`}
+          >
+            <Swords className="h-3 w-3" />
+            {shownAttack}
+          </span>
+          <span
+            className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 font-display text-xs font-extrabold shadow-md ring-1 ${
+              isDamaged
+                ? "bg-rose-950/95 text-rose-300 ring-rose-400/60"
+                : isHealthBuffed
+                  ? "bg-emerald-400/90 text-slate-950 ring-emerald-200"
+                  : "bg-[#071c15]/95 text-emerald-300 ring-emerald-400/55"
+            }`}
+          >
+            <Heart className="h-3 w-3 fill-current/35" />
+            {shownHealth}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

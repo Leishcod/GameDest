@@ -2,6 +2,8 @@ import { getCardDefinition } from "./cards";
 import { GAME_CONSTANTS } from "./constants";
 import {
   getCardCost,
+  getEffectiveAttack,
+  getEffectiveHealth,
   getValidDropTargets,
   isLaneEnvironment,
 } from "./engine";
@@ -49,8 +51,19 @@ export function chooseNextAIAction(state: GameState): GameAction | null {
         let score = 10 + atk * 2 + hp * 1.5 + cost + protection * 3;
         const lane = slot.lane;
         const enemyUnit = state.board.human[lane];
+        const env = state.laneEnvironments[lane];
 
-        // Volcán (Col. 1): Protección 1 brilla aquí (+1 daño sin perder vida)
+        // Evita suicidar unidad de 1 HP en Niebla rival
+        if (
+          env &&
+          env.effect.kind === "PASSIVE_ENEMY_DEBUFF" &&
+          env.placedBy === "human" &&
+          hp <= env.effect.health
+        ) {
+          score -= 40;
+        }
+
+        // Volcán (Col. 1)
         if (lane === GAME_CONSTANTS.VOLCANO_LANE_INDEX) {
           if (protection >= GAME_CONSTANTS.VOLCANO_HEALTH_PENALTY) {
             score += 9;
@@ -66,39 +79,30 @@ export function chooseNextAIAction(state: GameState): GameAction | null {
           score += hp >= 3 ? 6 : 3;
         }
 
-        // Médico Calmante busca entrar en un Entorno (Col. 1, Col. 5 o Col. 2–4 con entorno)
+        // Médico Calmante busca Entorno
         if (def.onPlayEffect?.kind === "HEAL_TEAM_IF_IN_ENVIRONMENT") {
-          if (isLaneEnvironment(state, lane)) {
-            score += 14;
-          } else {
-            score -= 5;
-          }
+          score += isLaneEnvironment(state, lane) ? 14 : -5;
         }
 
-        // Yeti busca congelar al enemigo con más ataque enfrente
+        // Yeti congela enemigo fuerte
         if (def.onPlayEffect?.kind === "FREEZE_OPPOSING_UNIT") {
-          if (enemyUnit) {
-            score += 8 + enemyUnit.attack * 3;
-          } else {
-            score -= 4;
-          }
+          score += enemyUnit ? 8 + getEffectiveAttack(state, enemyUnit) * 3 : -4;
         }
 
-        // Asesin busca matar con su ataque extra o pegar directo
+        // Asesin busca matar o golpear directo
         if (def.onPlayEffect?.kind === "BONUS_ATTACK_SELF") {
-          if (enemyUnit && atk >= enemyUnit.health) {
+          if (enemyUnit && atk >= getEffectiveHealth(state, enemyUnit)) {
             score += 12;
           } else if (!enemyUnit) {
             score += 8;
           }
         }
 
-        // Focus y Taxer prefieren carriles abiertos para golpear al jugador
         if (!enemyUnit) {
           score += atk * 1.8 + focus * 3.5 + (def.onHeroDamageDraw ?? 0) * 7;
         } else {
-          score += enemyUnit.attack * 2.5;
-          if (atk >= enemyUnit.health) score += 4;
+          score += getEffectiveAttack(state, enemyUnit) * 2.5;
+          if (atk >= getEffectiveHealth(state, enemyUnit)) score += 4;
         }
 
         if (score > bestScore) {
@@ -118,47 +122,62 @@ export function chooseNextAIAction(state: GameState): GameAction | null {
           const enemy = state.board.human[lane];
           const existingEnv = state.laneEnvironments[lane];
 
-          if (existingEnv && existingEnv.cardId === def.id) continue;
+          if (
+            existingEnv &&
+            existingEnv.cardId === def.id &&
+            existingEnv.placedBy === "ai"
+          ) {
+            continue;
+          }
 
           let score = 4;
           if (existingEnv && existingEnv.placedBy === "human") {
-            score += 4;
+            score += 5;
           }
 
-          if (
-            eff.kind === "COMBAT_START_DAMAGE" ||
-            eff.kind === "END_TURN_DAMAGE"
-          ) {
-            if (enemy) score += 10 + (enemy.health <= eff.amount ? 6 : 0);
+          if (eff.kind === "COMBAT_START_DAMAGE_ALL") {
+            if (enemy) score += 9 + (getEffectiveHealth(state, enemy) <= 1 ? 6 : 0);
             if (ally) score -= 7;
-          } else if (eff.kind === "PASSIVE_ATTACK_DELTA") {
-            if (enemy && !ally) score += 10 + enemy.attack * 2;
-            else if (enemy && ally && enemy.attack > ally.attack) score += 6;
-            else score -= 4;
+          } else if (
+            eff.kind === "PASSIVE_ENEMY_DEBUFF" ||
+            eff.kind === "COMBAT_START_ENEMY_DAMAGE"
+          ) {
+            if (enemy) score += 13;
+            else score -= 2;
           } else {
-            if (ally) score += 11;
-            if (enemy) score -= 6;
+            // Santuario (A) o Núcleo de carga (A): solo benefician a aliados
+            if (ally) score += 13;
+            else score -= 3;
           }
 
           if (score > bestScore) {
             bestScore = score;
+            bestMove = { instanceId: card.instanceId, target: { lane } };
+          }
+        }
+      } else if (valid.heroTarget) {
+        // Hierrizar: cura héroe o aliado
+        if (ai.hp <= ai.maxHp - 3) {
+          const score = 10 + (ai.maxHp - ai.hp) * 2;
+          if (score > bestScore) {
+            bestScore = score;
+            bestMove = { instanceId: card.instanceId, target: { hero: "ai" } };
+          }
+        }
+        for (const slot of valid.slots) {
+          const ally = state.board.ai[slot.lane];
+          if (!ally) continue;
+          const score = 9 + (ally.health < ally.maxHealth ? 6 : 0);
+          if (score > bestScore) {
+            bestScore = score;
             bestMove = {
               instanceId: card.instanceId,
-              target: { lane },
+              target: { owner: "ai", lane: slot.lane },
             };
           }
         }
       } else if (valid.anyBoardDrop) {
         let score = 8 + cost * 2;
-        const hasHeal = def.trickEffects?.some((e) => e.kind === "HEAL_HERO");
-        if (hasHeal) {
-          if (ai.hp >= ai.maxHp - 1) {
-            score = -5;
-          } else {
-            score += (ai.maxHp - ai.hp) * 2.2;
-          }
-        }
-
         const hasBuffAll = def.trickEffects?.some(
           (e) => e.kind === "BUFF_ALL_ALLIES"
         );
@@ -166,15 +185,6 @@ export function chooseNextAIAction(state: GameState): GameAction | null {
           const allyCount = state.board.ai.filter(Boolean).length;
           score = allyCount >= 2 ? 12 + allyCount * 4 : -2;
         }
-
-        const hasAoe = def.trickEffects?.some(
-          (e) => e.kind === "DAMAGE_ALL_ENEMY_UNITS"
-        );
-        if (hasAoe) {
-          const enemyCount = state.board.human.filter(Boolean).length;
-          score = 10 + enemyCount * 5;
-        }
-
         if (score > bestScore) {
           bestScore = score;
           bestMove = { instanceId: card.instanceId };
@@ -184,18 +194,63 @@ export function chooseNextAIAction(state: GameState): GameAction | null {
           const unit = state.board[slot.owner][slot.lane];
           if (!unit) continue;
 
+          if (valid.requiresDestinationLane) {
+            // Furtivador: mover aliado bloqueado a un carril libre sin enemigo
+            const emptyLanes = state.board.ai
+              .map((u, idx) => (u === null ? (idx as LaneIndex) : null))
+              .filter((x): x is LaneIndex => x !== null);
+            const openLane = emptyLanes.find((l) => !state.board.human[l]);
+            const dest = openLane ?? emptyLanes[0];
+            if (dest === undefined) continue;
+            const score =
+              (state.board.human[slot.lane] && !state.board.human[dest]
+                ? 14
+                : 7) + getEffectiveAttack(state, unit);
+            if (score > bestScore) {
+              bestScore = score;
+              bestMove = {
+                instanceId: card.instanceId,
+                target: {
+                  owner: "ai",
+                  lane: slot.lane,
+                  destinationLane: dest,
+                },
+              };
+            }
+            continue;
+          }
+
           let score = 6;
           if (slot.owner === "human") {
-            const dmg =
-              def.trickEffects?.find((e) => e.kind === "DAMAGE_UNIT")?.amount ??
-              0;
-            score += unit.attack * 2.5;
-            if (dmg - unit.protection >= unit.health) score += 10;
-          } else {
-            score += unit.attack * 2 + 4;
-            if (slot.lane === GAME_CONSTANTS.HEALING_LAKE_LANE_INDEX) {
-              score += 3;
+            const unitAtk = getEffectiveAttack(state, unit);
+            const unitHp = getEffectiveHealth(state, unit);
+            const hasSplash = def.trickEffects?.some(
+              (e) => e.kind === "DAMAGE_ADJACENT_ENEMIES"
+            );
+            const hasBounce = def.trickEffects?.some(
+              (e) => e.kind === "BOUNCE_TO_DECK"
+            );
+            if (hasSplash) {
+              let hits = 0;
+              for (const l of [slot.lane - 1, slot.lane, slot.lane + 1]) {
+                if (l >= 0 && l < 5 && state.board.human[l]) hits++;
+              }
+              score = hits >= 2 ? 12 + hits * 6 : 5;
+            } else if (hasBounce) {
+              score = 8 + unitAtk * 2 + unitHp;
+            } else {
+              const dmg =
+                def.trickEffects?.find((e) => e.kind === "DAMAGE_UNIT")
+                  ?.amount ?? 0;
+              score += unitAtk * 2.5;
+              if (dmg - unit.protection >= unitHp) score += 10;
             }
+          } else {
+            // Buff o Adrenalina a aliado
+            const hasBonusAtk = def.trickEffects?.some(
+              (e) => e.kind === "BONUS_ATTACK_TARGET"
+            );
+            score += getEffectiveAttack(state, unit) * 2.5 + (hasBonusAtk ? 9 : 4);
           }
 
           if (score > bestScore) {
