@@ -211,19 +211,19 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#05050b]/88 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#05050b]/88 p-2 backdrop-blur-md sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="cosmic-card animate-modal-pop flex h-[88vh] max-h-[760px] w-full max-w-6xl flex-col p-5"
+        className="cosmic-card animate-modal-pop flex h-[94dvh] max-h-[820px] w-full max-w-6xl flex-col p-2.5 sm:h-[88vh] sm:max-h-[760px] sm:p-5"
       >
         {/* Cabecera */}
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
-          <div>
-            <h2 className="font-display text-2xl font-extrabold text-white">
+        <div className="mb-2 flex items-center justify-between gap-2 border-b border-white/10 pb-2 sm:mb-4 sm:gap-3 sm:pb-3">
+          <div className="min-w-0">
+            <h2 className="font-display text-lg font-extrabold text-white sm:text-2xl">
               Extra · <span className="text-gradient">Galería de Cartas</span>
             </h2>
-            <p className="text-sm text-slate-400">
+            <p className="truncate text-[11px] text-slate-400 sm:text-sm">
               Inspecciona todas las cartas, sus stats y prueba sus animaciones en
               vivo.
             </p>
@@ -232,14 +232,14 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="cursor-pointer rounded-xl border border-white/12 bg-white/[0.06] p-2 text-slate-300 transition-colors hover:bg-white/[0.12] hover:text-white"
+            className="shrink-0 cursor-pointer rounded-xl border border-white/12 bg-white/[0.06] p-1.5 text-slate-300 transition-colors hover:bg-white/[0.12] hover:text-white sm:p-2"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Pestañas por categoría */}
-        <div className="mb-4 flex flex-wrap gap-1.5">
+        {/* Pestañas por categoría (fuente más pequeña en celular) */}
+        <div className="mb-2.5 flex flex-wrap gap-1 sm:mb-4 sm:gap-1.5">
           {TABS.map((t) => {
             const active = tab === t.id;
             return (
@@ -247,7 +247,7 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`cursor-pointer rounded-xl px-4 py-2 font-display text-sm font-extrabold tracking-wider transition-colors ${
+                className={`cursor-pointer rounded-lg px-2 py-1 font-display text-[10px] font-extrabold tracking-wider transition-colors sm:rounded-xl sm:px-4 sm:py-2 sm:text-sm ${
                   active
                     ? "bg-[#6c5ce7]/35 text-white ring-1 ring-[#c084fc]/70"
                     : "border border-white/10 bg-white/[0.04] text-slate-400 hover:text-white"
@@ -259,16 +259,16 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
           })}
         </div>
 
-        {/* Contenido: Grilla de cartas + Panel de inspección/animación */}
-        <div className="grid min-h-0 flex-1 gap-5 overflow-hidden lg:grid-cols-[minmax(0,1fr)_370px]">
-          {/* Lista de cartas */}
-          <div className="flex flex-wrap content-start gap-3 overflow-y-auto p-2">
+        {/* Contenido: en celular 1 columna de cartas a la izquierda + vista previa fija a la derecha */}
+        <div className="grid min-h-0 flex-1 grid-cols-[84px_minmax(0,1fr)] gap-2 overflow-hidden sm:gap-5 lg:grid-cols-[minmax(0,1fr)_370px]">
+          {/* Lista de cartas: 1 carta por fila en columna izquierda en celular, grilla libre en desktop */}
+          <div className="flex flex-col items-center gap-2 overflow-y-auto p-1 lg:flex-row lg:flex-wrap lg:content-start lg:items-start lg:justify-start lg:gap-3 lg:p-2">
             {filteredCards.map((card) => {
               const isSelected = selectedCard?.id === card.id;
               return (
                 <div
                   key={card.id}
-                  className={`rounded-2xl p-0.5 transition-all ${
+                  className={`shrink-0 rounded-xl p-0.5 transition-all sm:rounded-2xl ${
                     isSelected
                       ? "ring-2 ring-[#38bdf8] shadow-[0_0_24px_rgba(56,189,248,0.35)]"
                       : ""
@@ -277,6 +277,7 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
                   <HandCard
                     instance={{ instanceId: `g_${card.id}`, cardId: card.id }}
                     playable
+                    forcePortrait
                     onDragStart={() => {}}
                     onDragEnd={() => {}}
                     onInspect={() => {
@@ -293,18 +294,18 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
             })}
           </div>
 
-          {/* Panel derecho: Stats completas + Probador de animaciones */}
+          {/* Panel derecho: Stats completas + Probador de animaciones (sin vacíos grandes) */}
           {selectedCard && (
-            <div className="flex flex-col justify-between gap-3 overflow-y-auto rounded-2xl border border-white/10 bg-[#0b0a17]/90 p-4">
+            <div className="flex min-w-0 flex-col justify-start gap-2.5 overflow-y-auto rounded-xl border border-white/10 bg-[#0b0a17]/90 p-2.5 sm:gap-3 sm:rounded-2xl sm:p-4">
               <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="font-display text-xs font-bold uppercase tracking-widest text-[#c4b5fd]">
+                <div className="flex items-start justify-between gap-1.5 sm:gap-2">
+                  <div className="min-w-0">
+                    <span className="font-display text-[10px] font-bold uppercase tracking-widest text-[#c4b5fd] sm:text-xs">
                       {selectedCard.subcategory
                         ? `${selectedCard.type}-${selectedCard.subcategory}`
                         : selectedCard.type}
                     </span>
-                    <h3 className="font-display text-2xl font-extrabold text-white">
+                    <h3 className="truncate font-display text-lg font-extrabold text-white sm:text-2xl">
                       {selectedCard.name}
                     </h3>
                   </div>
@@ -313,7 +314,7 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
 
                 {/* Stats completas con los nuevos íconos */}
                 {selectedCard.type === "PERSONAJE" && (
-                  <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 sm:mt-2.5 sm:gap-2.5">
                     <AttackDiamondBadge
                       value={selectedCard.attack ?? 0}
                       size="md"
@@ -323,14 +324,14 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
                       size="md"
                     />
                     {(selectedCard.protection ?? 0) > 0 && (
-                      <span className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1 text-xs font-semibold text-slate-200">
-                        <Shield className="h-3.5 w-3.5" />
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-slate-200 sm:px-2 sm:py-1 sm:text-xs">
+                        <Shield className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                         Protección {selectedCard.protection}
                       </span>
                     )}
                     {(selectedCard.focus ?? 0) > 0 && (
-                      <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500/15 px-2 py-1 text-xs font-semibold text-amber-200">
-                        <Crosshair className="h-3.5 w-3.5" />
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200 sm:px-2 sm:py-1 sm:text-xs">
+                        <Crosshair className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                         Focus {selectedCard.focus}
                       </span>
                     )}
@@ -338,7 +339,7 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
                 )}
 
                 {selectedCard.description.trim().length > 0 && (
-                  <p className="mt-3 rounded-xl border border-white/8 bg-white/[0.03] p-3.5 text-sm leading-relaxed text-slate-200">
+                  <p className="mt-1.5 rounded-lg border border-white/8 bg-white/[0.03] px-2.5 py-1.5 text-xs leading-snug text-slate-200 sm:mt-2.5 sm:rounded-xl sm:p-3 sm:text-sm">
                     <FormattedDescription text={selectedCard.description} />
                   </p>
                 )}
@@ -346,37 +347,37 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
 
               {/* Escenario de prueba de animaciones */}
               <div>
-                <div className="mb-1.5 font-display text-xs font-bold uppercase tracking-wider text-slate-400">
+                <div className="mb-1 font-display text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:mb-1.5 sm:text-xs">
                   Vista previa en partida
                 </div>
 
                 {selectedCard.subcategory === "ENTORNO" ? (
                   /* Vista previa con proporción real vertical de 1 línea del tablero */
-                  <div className="flex justify-center py-1">
-                    <div className="relative flex h-[286px] w-[166px] flex-col overflow-hidden rounded-xl border border-white/20 p-2 shadow-xl">
+                  <div className="flex justify-center py-0.5 sm:py-1">
+                    <div className="relative flex h-[230px] w-[142px] flex-col overflow-hidden rounded-xl border border-white/20 p-1.5 shadow-xl sm:h-[286px] sm:w-[166px] sm:p-2">
                       <EnvironmentBackdrop
                         key={`env_${selectedCard.id}_${animKey}`}
                         cardId={selectedCard.id}
                       />
-                      <div className="relative z-10 mb-1 flex items-center justify-between text-[10px] font-bold text-white/90">
+                      <div className="relative z-10 mb-1 flex items-center justify-between text-[9px] font-bold text-white/90 sm:text-[10px]">
                         <span className="truncate">{selectedCard.name}</span>
                         <span>{selectedCard.environmentConfig?.shortLabel}</span>
                       </div>
                       <div className="relative z-10 flex flex-1 items-center justify-center rounded-lg bg-[#07070e]/20">
-                        <div className="h-[112px] w-[112px]">
+                        <div className="h-[88px] w-[88px] sm:h-[112px] sm:w-[112px]">
                           <BoardUnitCard unit={dummyEnemy} />
                         </div>
                       </div>
                       <div className="relative z-10 my-1 h-px w-full bg-white/15" />
                       <div className="relative z-10 flex flex-1 items-center justify-center rounded-lg bg-[#07070e]/20">
-                        <div className="h-[112px] w-[112px]">
+                        <div className="h-[88px] w-[88px] sm:h-[112px] sm:w-[112px]">
                           <BoardUnitCard unit={dummyUnit} />
                         </div>
                       </div>
                     </div>
                   </div>
                 ) : (
-                  <div className="relative flex h-56 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-[#080713]">
+                  <div className="relative flex h-40 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#080713] sm:h-56 sm:rounded-2xl">
                     {selectedCard.type === "PERSONAJE" ? (
                       <div key={animKey} className="relative flex h-full w-full items-center justify-center">
                         {animMode === "deploy" && selectedCard.id === "yeti" && (
@@ -448,7 +449,7 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
 
                 {/* Controles de prueba */}
                 {selectedCard.type === "PERSONAJE" ? (
-                  <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+                  <div className="mt-2 grid grid-cols-2 gap-1 sm:mt-2.5 sm:grid-cols-3 sm:gap-1.5">
                     {(
                       [
                         ["idle", "Idle"],
@@ -468,7 +469,7 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
                         key={mode}
                         type="button"
                         onClick={() => triggerCharAnim(mode)}
-                        className={`cursor-pointer rounded-lg px-2 py-2 font-display text-xs font-bold transition-colors ${
+                        className={`cursor-pointer rounded-lg px-1.5 py-1.5 font-display text-[10px] font-bold transition-colors sm:px-2 sm:py-2 sm:text-xs ${
                           animMode === mode
                             ? "bg-[#6c5ce7]/40 text-white ring-1 ring-[#c084fc]/70"
                             : "border border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/[0.1]"
@@ -482,7 +483,7 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
                   <button
                     type="button"
                     onClick={triggerTrickAnim}
-                    className="btn-cosmic mt-2.5 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 font-display text-xs font-extrabold uppercase tracking-wider"
+                    className="btn-cosmic mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-1.5 font-display text-[11px] font-extrabold uppercase tracking-wider sm:mt-2.5 sm:py-2 sm:text-xs"
                   >
                     <Play className="h-3.5 w-3.5 fill-white" />
                     {selectedCard.subcategory === "ENTORNO"

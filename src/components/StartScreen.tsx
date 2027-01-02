@@ -88,9 +88,9 @@ export function StartScreen({ onStartGame }: StartScreenProps) {
   };
 
   return (
-    <div className="relative mx-auto flex min-h-screen max-w-4xl flex-col justify-center gap-5 px-4 py-8 sm:px-6">
-      {/* Botones EXTRA y MAZOS en la parte superior izquierda */}
-      <div className="fixed left-4 top-4 z-30 flex flex-col gap-2">
+    <div className="relative mx-auto flex min-h-[100dvh] max-w-4xl flex-col justify-center gap-4 px-3 py-4 sm:gap-5 sm:px-6 sm:py-8">
+      {/* Botones EXTRA y MAZOS: barra superior en celular, esquina sup. izq. en desktop */}
+      <div className="z-30 flex flex-row items-center justify-between gap-2 sm:fixed sm:left-4 sm:top-4 sm:flex-col sm:items-stretch">
         <button
           type="button"
           onClick={() => setShowExtra(true)}

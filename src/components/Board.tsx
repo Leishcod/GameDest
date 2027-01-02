@@ -117,14 +117,14 @@ function LakeCounter({ count }: { count: number }) {
   return (
     <div
       title={`Beneficio del Lago Curativo: ${count} de ${max} veces`}
-      className={`pointer-events-none absolute left-1.5 top-1.5 z-20 inline-flex items-center gap-0.5 rounded-lg border px-1.5 py-0.5 font-display text-[11px] font-extrabold backdrop-blur-sm ${
+      className={`pointer-events-none absolute left-0.5 top-0.5 z-20 inline-flex items-center gap-0.5 rounded border px-1 py-0 font-display text-[9px] font-extrabold backdrop-blur-sm sm:left-1.5 sm:top-1.5 sm:rounded-lg sm:px-1.5 sm:py-0.5 sm:text-[11px] ${
         maxed
           ? "border-white/10 bg-[#07070e]/75 text-slate-500"
           : "border-cyan-400/45 bg-cyan-950/80 text-cyan-200"
       }`}
     >
       <Droplets
-        className={`h-3 w-3 ${maxed ? "text-slate-500" : "text-cyan-300"}`}
+        className={`h-2.5 w-2.5 sm:h-3 sm:w-3 ${maxed ? "text-slate-500" : "text-cyan-300"}`}
       />
       <span>
         {count}/{max}
@@ -211,6 +211,7 @@ export function Board({
 
   return (
     <div
+      data-drop-board="global"
       onDragOver={(e) => {
         if (isGlobalTrickActive) {
           e.preventDefault();
@@ -224,9 +225,14 @@ export function Board({
           if (droppedId) onDropPlay(droppedId);
         }
       }}
-      className={`cosmic-card relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-3 transition-[border-color,box-shadow] duration-200 ease-out ${
+      onClick={() => {
+        if (isGlobalTrickActive && activeCardId) {
+          onDropPlay(activeCardId);
+        }
+      }}
+      className={`cosmic-card relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg p-1 transition-[border-color,box-shadow] duration-200 ease-out sm:rounded-2xl sm:p-3 ${
         isGlobalTrickActive
-          ? "!border-[#c084fc] shadow-[0_0_36px_rgba(192,132,252,0.32)]"
+          ? "cursor-pointer !border-[#c084fc] shadow-[0_0_36px_rgba(192,132,252,0.32)]"
           : ""
       }`}
     >
@@ -243,15 +249,15 @@ export function Board({
       {drawBatch && <DrawOverlay batch={drawBatch} />}
 
       {isGlobalTrickActive && (
-        <div className="pointer-events-none absolute inset-x-0 top-2.5 z-20 flex justify-center">
-          <span className="rounded-full bg-gradient-to-r from-[#6c5ce7] via-[#c084fc] to-[#38bdf8] px-3.5 py-1 font-display text-xs font-bold text-white shadow-lg">
-            Suelta aquí para lanzar
+        <div className="pointer-events-none absolute inset-x-0 top-2 z-20 flex justify-center">
+          <span className="rounded-full bg-gradient-to-r from-[#6c5ce7] via-[#c084fc] to-[#38bdf8] px-3 py-0.5 font-display text-[11px] font-bold text-white shadow-lg sm:px-3.5 sm:py-1 sm:text-xs">
+            Toca o suelta aquí para lanzar
           </span>
         </div>
       )}
 
-      {/* Grid 5 columnas estrictamente simétricas (min-w-0 evita cualquier ensanchamiento) */}
-      <div className="relative z-10 grid min-h-0 min-w-0 flex-1 grid-cols-5 gap-2.5">
+      {/* Grid 5 columnas estrictamente simétricas (estilo PvZ Heroes: borde a borde en móvil) */}
+      <div className="relative z-10 grid min-h-0 min-w-0 flex-1 grid-cols-5 gap-0.5 sm:gap-2.5">
         {LANE_CONFIGS.map((laneCfg) => {
           const lane = laneCfg.index as LaneIndex;
           const aiUnit = state.board.ai[lane];
@@ -282,6 +288,7 @@ export function Board({
           return (
             <div
               key={lane}
+              data-drop-env={envDropTarget ? String(lane) : undefined}
               onDragOver={(e) => {
                 if (envDropTarget) {
                   e.preventDefault();
@@ -296,13 +303,19 @@ export function Board({
                   if (droppedId) onDropPlay(droppedId, { lane });
                 }
               }}
-              className={`relative flex min-h-0 min-w-0 flex-col rounded-xl border p-2 backdrop-blur-md transition-[box-shadow,border-color] duration-200 ${laneBg} ${
+              onClick={(e) => {
+                if (envDropTarget && activeCardId) {
+                  e.stopPropagation();
+                  onDropPlay(activeCardId, { lane });
+                }
+              }}
+              className={`relative flex min-h-0 min-w-0 flex-col rounded-lg border p-1 backdrop-blur-md transition-[box-shadow,border-color] duration-200 sm:rounded-xl sm:p-2 ${laneBg} ${
                 isCombatLane
                   ? "ring-2 ring-amber-400 shadow-[0_0_28px_rgba(251,191,36,0.38)]"
                   : ""
               } ${
                 envDropTarget
-                  ? "ring-2 ring-[#c084fc] shadow-[0_0_26px_rgba(192,132,252,0.35)]"
+                  ? "cursor-pointer ring-2 ring-[#c084fc] shadow-[0_0_26px_rgba(192,132,252,0.35)]"
                   : ""
               }`}
             >
@@ -327,76 +340,74 @@ export function Board({
                 ))}
 
               {/* Encabezado limpio con dueño del entorno */}
-              <div className="relative z-10 mb-2 flex items-center justify-between gap-1 px-0.5 text-xs">
+              <div className="relative z-10 mb-1 flex items-center justify-between gap-0.5 px-0.5 text-[9px] sm:mb-2 sm:gap-1 sm:text-xs">
                 {isVolcano ? (
                   <>
-                    <span className="inline-flex items-center gap-1 font-display font-extrabold text-orange-200">
-                      <Flame className="h-4 w-4 text-orange-400" />
-                      Volcán
+                    <span className="inline-flex items-center gap-0.5 font-display font-extrabold text-orange-200 sm:gap-1">
+                      <Flame className="h-3 w-3 text-orange-400 sm:h-4 sm:w-4" />
+                      <span className="hidden sm:inline">Volcán</span>
                     </span>
-                    <span className="text-[11px] font-bold text-orange-300/95">
+                    <span className="font-bold text-orange-300/95 sm:text-[11px]">
                       +1/-1
                     </span>
                   </>
                 ) : isLake ? (
                   <>
-                    <span className="inline-flex items-center gap-1 font-display font-extrabold text-cyan-200">
-                      <Droplets className="h-4 w-4 text-cyan-400" />
-                      Lago
+                    <span className="inline-flex items-center gap-0.5 font-display font-extrabold text-cyan-200 sm:gap-1">
+                      <Droplets className="h-3 w-3 text-cyan-400 sm:h-4 sm:w-4" />
+                      <span className="hidden sm:inline">Lago</span>
                     </span>
-                    <span className="text-[11px] font-bold text-cyan-300/95">
-                      +2 HP (×3)
+                    <span className="font-bold text-cyan-300/95 sm:text-[11px]">
+                      +2
                     </span>
                   </>
                 ) : activeEnv ? (
                   <>
                     <span
-                      className={`inline-flex items-center gap-1 truncate font-display font-extrabold ${ENV_LANE_STYLE[activeEnv.accentColor].title}`}
+                      className={`inline-flex items-center gap-0.5 truncate font-display font-extrabold sm:gap-1 ${ENV_LANE_STYLE[activeEnv.accentColor].title}`}
                       title={`${activeEnv.name} (${activeEnv.scope === "NEUTRAL" ? "Neutro" : activeEnv.placedBy === "human" ? "Tuyo" : "IA"})`}
                     >
-                      <Layers className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{activeEnv.name}</span>
+                      <Layers className="hidden h-3.5 w-3.5 shrink-0 sm:inline" />
+                      <span className="truncate">{activeEnv.shortLabel}</span>
                     </span>
-                    <span className="flex shrink-0 items-center gap-1 text-[11px] font-bold">
-                      {activeEnv.scope === "ALLY" && (
-                        <span
-                          className={`rounded px-1.5 py-0.5 ${
-                            activeEnv.placedBy === "human"
-                              ? "bg-cyan-500/20 text-cyan-200"
-                              : "bg-rose-500/20 text-rose-200"
-                          }`}
-                        >
-                          {activeEnv.placedBy === "human" ? "Tú" : "IA"}
-                        </span>
-                      )}
+                    {activeEnv.scope === "ALLY" && (
                       <span
-                        className={ENV_LANE_STYLE[activeEnv.accentColor].label}
+                        className={`shrink-0 rounded px-1 py-0.5 text-[8px] font-bold sm:px-1.5 sm:text-[11px] ${
+                          activeEnv.placedBy === "human"
+                            ? "bg-cyan-500/20 text-cyan-200"
+                            : "bg-rose-500/20 text-rose-200"
+                        }`}
                       >
-                        {activeEnv.shortLabel}
+                        {activeEnv.placedBy === "human" ? "Tú" : "IA"}
                       </span>
-                    </span>
+                    )}
                   </>
                 ) : (
-                  <span className="mx-auto font-display text-xs font-bold text-slate-400">
-                    {envDropTarget ? "Colocar entorno" : lane + 1}
+                  <span className="mx-auto font-display text-[10px] font-bold text-slate-400 sm:text-xs">
+                    {envDropTarget ? "Entorno" : lane + 1}
                   </span>
                 )}
               </div>
 
               {/* Fila superior: IA (personaje libre sobre el carril) */}
               <div
+                data-drop-slot={`ai_${lane}`}
                 onDragOver={(e) => handleDragOver(e, "ai", lane)}
                 onDrop={(e) => handleDrop(e, "ai", lane)}
-                onClick={() => {
+                onClick={(e) => {
                   if (pendingJuicioTarget && aiUnit && onSelectJuicioTarget) {
+                    e.stopPropagation();
                     onSelectJuicioTarget(lane);
+                  } else if (aiSlotValid && !isGlobalTrickActive && activeCardId) {
+                    e.stopPropagation();
+                    onDropPlay(activeCardId, { owner: "ai", lane });
                   }
                 }}
-                className={`relative z-10 flex min-h-[142px] min-w-0 flex-1 items-center justify-center rounded-xl p-1 transition-[border-color,background-color] duration-150 ${
+                className={`relative z-10 flex min-h-[82px] min-w-0 flex-1 items-center justify-center rounded-lg p-0.5 transition-[border-color,background-color] duration-150 sm:min-h-[142px] sm:rounded-xl sm:p-1 ${
                   pendingJuicioTarget && aiUnit
                     ? "cursor-pointer border-2 border-dashed border-[#c084fc] bg-[#6c5ce7]/25 shadow-[inset_0_0_24px_rgba(192,132,252,0.35)]"
                     : aiSlotValid && !isGlobalTrickActive
-                      ? "border border-dashed border-rose-400 bg-rose-500/20"
+                      ? "cursor-pointer border border-dashed border-rose-400 bg-rose-500/20"
                       : "bg-[#07070e]/20"
                 }`}
               >
@@ -461,7 +472,7 @@ export function Board({
               </div>
 
               {/* Separador central con destello de impacto en combate */}
-              <div className="relative z-10 my-1.5 flex items-center justify-center">
+              <div className="relative z-10 my-1 flex items-center justify-center sm:my-1.5">
                 <div
                   className={`h-px w-full ${
                     isCombatLane ? "bg-amber-400/80" : "bg-white/10"
@@ -469,24 +480,33 @@ export function Board({
                 />
                 {isAnimLane &&
                   (combatAnim?.aiAttacking || combatAnim?.humanAttacking) && (
-                    <Sparkles className="animate-strike-flash pointer-events-none absolute h-6 w-6 text-amber-300 drop-shadow-[0_0_12px_rgba(251,191,36,0.9)]" />
+                    <Sparkles className="animate-strike-flash pointer-events-none absolute h-5 w-5 text-amber-300 drop-shadow-[0_0_12px_rgba(251,191,36,0.9)] sm:h-6 sm:w-6" />
                   )}
               </div>
 
               {/* Fila inferior: Jugador humano (personaje libre sobre el carril) */}
               <div
+                data-drop-slot={`human_${lane}`}
                 onDragOver={(e) => handleDragOver(e, "human", lane)}
                 onDrop={(e) => handleDrop(e, "human", lane)}
-                onClick={() => {
+                onClick={(e) => {
                   if (isMoveDest) {
+                    e.stopPropagation();
                     onSelectMoveDestination(lane);
+                  } else if (
+                    humanSlotValid &&
+                    !isGlobalTrickActive &&
+                    activeCardId
+                  ) {
+                    e.stopPropagation();
+                    onDropPlay(activeCardId, { owner: "human", lane });
                   }
                 }}
-                className={`relative z-10 flex min-h-[142px] min-w-0 flex-1 items-center justify-center rounded-xl p-1 transition-[border-color,background-color,box-shadow] duration-150 ${
+                className={`relative z-10 flex min-h-[82px] min-w-0 flex-1 items-center justify-center rounded-lg p-0.5 transition-[border-color,background-color,box-shadow] duration-150 sm:min-h-[142px] sm:rounded-xl sm:p-1 ${
                   isMoveDest
                     ? "cursor-pointer border border-dashed border-[#c084fc] bg-[#6c5ce7]/20 shadow-[inset_0_0_20px_rgba(192,132,252,0.28)]"
                     : humanSlotValid && !isGlobalTrickActive
-                      ? "border border-dashed border-[#38bdf8] bg-[#38bdf8]/15 shadow-[inset_0_0_18px_rgba(56,189,248,0.2)]"
+                      ? "cursor-pointer border border-dashed border-[#38bdf8] bg-[#38bdf8]/15 shadow-[inset_0_0_18px_rgba(56,189,248,0.2)]"
                       : "bg-[#07070e]/20"
                 }`}
               >

@@ -80,16 +80,26 @@ const ACCENT_STYLES: Record<
 interface HandCardProps {
   instance: CardInstance;
   playable: boolean;
+  selected?: boolean;
+  forcePortrait?: boolean;
   onDragStart: (instanceId: string) => void;
   onDragEnd: () => void;
+  onTouchDragStart?: (instance: CardInstance, x: number, y: number) => void;
+  onTouchDragMove?: (x: number, y: number) => void;
+  onTouchDragEnd?: (x: number, y: number) => void;
   onInspect: (instance: CardInstance) => void;
 }
 
 export function HandCard({
   instance,
   playable,
+  selected = false,
+  forcePortrait = false,
   onDragStart,
   onDragEnd,
+  onTouchDragStart,
+  onTouchDragMove,
+  onTouchDragEnd,
   onInspect,
 }: HandCardProps) {
   const def = getCardDefinition(instance.cardId);
@@ -110,41 +120,70 @@ export function HandCard({
         onDragStart(instance.instanceId);
       }}
       onDragEnd={onDragEnd}
+      onTouchStart={(e) => {
+        if (!playable || !onTouchDragStart || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        onTouchDragStart(instance, t.clientX, t.clientY);
+      }}
+      onTouchMove={(e) => {
+        if (!playable || !onTouchDragMove || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        onTouchDragMove(t.clientX, t.clientY);
+      }}
+      onTouchEnd={(e) => {
+        if (!playable || !onTouchDragEnd || e.changedTouches.length === 0) return;
+        const t = e.changedTouches[0];
+        onTouchDragEnd(t.clientX, t.clientY);
+      }}
       onClick={() => onInspect(instance)}
-      className={`group relative flex h-[164px] w-[114px] shrink-0 select-none flex-col justify-between overflow-hidden rounded-2xl border bg-gradient-to-b from-[#1a1730] via-[#110f22] to-[#0a0914] p-2 shadow-lg transition-[transform,border-color,box-shadow,opacity] duration-200 ease-out ${
-        isSpecial ? "border-[#c084fc]/75" : style.border
+      className={`group relative flex select-none flex-col justify-between overflow-hidden rounded-xl border bg-gradient-to-b from-[#1a1730] via-[#110f22] to-[#0a0914] p-1 shadow-lg transition-[transform,border-color,box-shadow,opacity] duration-200 ease-out sm:h-[164px] sm:w-[114px] sm:shrink-0 sm:rounded-2xl sm:p-2 ${
+        forcePortrait
+          ? "h-[102px] w-[72px] shrink-0"
+          : "h-[74px] w-full"
+      } ${
+        playable ? "touch-none" : ""
+      } ${
+        selected
+          ? "z-20 -translate-y-2 border-[#38bdf8] ring-2 ring-[#38bdf8] shadow-[0_0_24px_rgba(56,189,248,0.55)]"
+          : isSpecial
+            ? "border-[#c084fc]/75"
+            : style.border
       } ${
         playable
-          ? `cursor-grab active:cursor-grabbing hover:-translate-y-2 ${style.glow}`
+          ? `cursor-grab active:cursor-grabbing hover:z-20 hover:-translate-y-2 ${style.glow}`
           : "cursor-pointer opacity-45 saturate-50 hover:opacity-75"
       }`}
     >
       {isSpecial && <div className="holo-sheen" aria-hidden="true" />}
 
       {/* Coste en cuadro amarillo arriba a la derecha */}
-      <div className="relative z-10 flex justify-end">
+      <div className="absolute right-0.5 top-0.5 z-20 sm:relative sm:right-auto sm:top-auto sm:flex sm:justify-end">
         <EnergySquareBadge value={cost} />
       </div>
 
-      {/* Centro: Sprite original (Personajes) o Dibujo original (Trucos, SIN nombre) */}
+      {/* Centro: Sprite completo (sin recortar) en móvil y PC */}
       <div
-        className={`relative z-10 my-1 flex min-h-0 flex-1 items-center justify-center rounded-xl bg-gradient-to-b px-1 ${style.radial}`}
+        className={`relative z-10 flex min-h-0 flex-1 items-center justify-center rounded-lg bg-gradient-to-b px-0.5 sm:my-1 sm:rounded-xl sm:px-1 ${style.radial}`}
       >
         {def.type === "PERSONAJE" ? (
           <CharacterSprite
             cardId={def.id}
-            className="h-[78px] w-[78px] drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)] transition-transform duration-200 group-hover:scale-105"
+            className={`drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)] transition-transform duration-200 group-hover:scale-105 sm:h-[68px] sm:w-[68px] ${
+              forcePortrait ? "h-[44px] w-[44px]" : "h-[38px] w-[38px]"
+            }`}
           />
         ) : (
           <TrickArtwork
             cardId={def.id}
-            className="h-[72px] w-[72px] drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)] transition-transform duration-200 group-hover:scale-105"
+            className={`drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)] transition-transform duration-200 group-hover:scale-105 sm:h-[64px] sm:w-[64px] ${
+              forcePortrait ? "h-[42px] w-[42px]" : "h-[36px] w-[36px]"
+            }`}
           />
         )}
       </div>
 
       {/* Pie: Rombo verde (Daño) + Corazón rojo (Vida) en Personajes, o solo Subcategoría en Trucos */}
-      <div className="relative z-10 flex shrink-0 items-center justify-between pt-0.5">
+      <div className="relative z-20 flex shrink-0 items-center justify-between pt-0.5">
         {def.type === "PERSONAJE" ? (
           <>
             <AttackDiamondBadge
@@ -158,7 +197,7 @@ export function HandCard({
           </>
         ) : (
           <span
-            className={`w-full text-center font-display text-[11px] font-extrabold uppercase tracking-wider ${style.tag}`}
+            className={`w-full truncate text-center font-display text-[8px] font-extrabold uppercase tracking-wider sm:text-[11px] ${style.tag}`}
           >
             {def.subcategory ?? "TRUCO"}
           </span>
@@ -385,7 +424,7 @@ export function BoardUnitCard({
           <CharacterSprite
             cardId={unit.cardId}
             animState={spriteState}
-            className={`h-[104px] w-[104px] drop-shadow-[0_10px_14px_rgba(0,0,0,0.75)] transition-transform duration-150 hover:scale-105 ${
+            className={`h-[56px] w-[56px] drop-shadow-[0_8px_12px_rgba(0,0,0,0.75)] transition-transform duration-150 hover:scale-105 sm:h-[88px] sm:w-[88px] ${
               unit.frozen ? "brightness-110 saturate-75" : ""
             }`}
           />
@@ -394,13 +433,13 @@ export function BoardUnitCard({
 
       {/* Sombra ovalada en el suelo del carril */}
       <div
-        className="pointer-events-none -mt-3 mb-0.5 h-2.5 w-16 rounded-full bg-black/60 blur-[3px]"
+        className="pointer-events-none -mt-2 mb-0.5 h-2 w-12 rounded-full bg-black/60 blur-[3px] sm:-mt-3 sm:h-2.5 sm:w-16"
         aria-hidden="true"
       />
 
-      {/* Stats flotantes a los pies del personaje: Rombo verde (Daño) y Corazón rojo (Vida) */}
+      {/* Stats flotantes a los pies del personaje: juntas como en PvZ Heroes en móvil */}
       {!isDying && !isBouncing && (
-        <div className="relative z-20 flex w-full items-center justify-between px-1.5">
+        <div className="relative z-20 flex w-full items-center justify-center gap-0.5 sm:justify-between sm:px-1.5">
           <AttackDiamondBadge
             value={shownAttack}
             highlight={

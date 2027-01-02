@@ -8,7 +8,10 @@ interface BadgeProps {
 
 /** Cuadro amarillo con borde oscuro y el coste de energía en el centro */
 export function EnergySquareBadge({ value, size = "sm" }: BadgeProps) {
-  const dim = size === "md" ? "h-9 w-9 text-base" : "h-7 w-7 text-[13px]";
+  const dim =
+    size === "md"
+      ? "h-8 w-8 text-sm sm:h-9 sm:w-9 sm:text-base"
+      : "h-[22px] w-[22px] text-[11px] sm:h-7 sm:w-7 sm:text-[13px]";
   return (
     <span
       title={`Coste: ${value} de energía`}
@@ -25,8 +28,14 @@ export function AttackDiamondBadge({
   size = "sm",
   highlight = "normal",
 }: BadgeProps) {
-  const box = size === "md" ? "h-10 w-10" : "h-8 w-8";
-  const text = size === "md" ? "text-base" : "text-[13px]";
+  const box =
+    size === "md"
+      ? "h-9 w-9 sm:h-10 sm:w-10"
+      : "h-[25px] w-[25px] sm:h-8 sm:w-8";
+  const text =
+    size === "md"
+      ? "text-sm sm:text-base"
+      : "text-[11px] sm:text-[13px]";
   const fill =
     highlight === "debuff"
       ? "#64748b"
@@ -67,8 +76,14 @@ export function HealthHeartBadge({
   size = "sm",
   highlight = "normal",
 }: BadgeProps) {
-  const box = size === "md" ? "h-10 w-10" : "h-8 w-8";
-  const text = size === "md" ? "text-base" : "text-[13px]";
+  const box =
+    size === "md"
+      ? "h-9 w-9 sm:h-10 sm:w-10"
+      : "h-[25px] w-[25px] sm:h-8 sm:w-8";
+  const text =
+    size === "md"
+      ? "text-sm sm:text-base"
+      : "text-[11px] sm:text-[13px]";
   const fill =
     highlight === "buff"
       ? "#fb7185"

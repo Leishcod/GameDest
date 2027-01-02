@@ -13,6 +13,7 @@ import {
 } from "@/game/engine";
 import {
   BoardUnit,
+  CardInstance,
   ConjurationChoice,
   GameAction,
   GameState,
@@ -22,7 +23,7 @@ import {
   PlayTarget,
   TurnPhase,
 } from "@/game/types";
-import { RotateCcw, ScrollText, ShieldAlert, Trophy } from "lucide-react";
+import { RotateCcw, ScrollText, ShieldAlert, Trophy, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Board,
@@ -34,6 +35,7 @@ import {
   CardInspectorModal,
   InspectedCardTarget,
 } from "./CardInspectorModal";
+import { HandCard } from "./CardView";
 import { ConjurationModal } from "./ConjurationModal";
 import { DrawAnimBatch } from "./DrawOverlay";
 import { Hand } from "./Hand";
@@ -70,6 +72,19 @@ export function GameClient() {
   const [matchConfig, setMatchConfig] = useState<MatchConfig | null>(null);
   const [state, setState] = useState<GameState | null>(null);
   const [draggedCardId, setDraggedCardId] = useState<string | null>(null);
+  const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+  const [touchGhost, setTouchGhost] = useState<{
+    instance: CardInstance;
+    x: number;
+    y: number;
+  } | null>(null);
+  const touchStartRef = useRef<{
+    instance: CardInstance;
+    x: number;
+    y: number;
+    dragging: boolean;
+  } | null>(null);
+  const [showLogsMobile, setShowLogsMobile] = useState(false);
   const [inspected, setInspected] = useState<InspectedCardTarget | null>(null);
   const [combatAnim, setCombatAnim] = useState<CombatAnimState | null>(null);
   const [pendingMove, setPendingMove] = useState<PendingMoveState | null>(null);
@@ -325,10 +340,12 @@ export function GameClient() {
     ai: GAME_CONSTANTS.INITIAL_HP,
   });
 
+  const activeCardId = draggedCardId ?? selectedCardId;
+
   const validTargets = useMemo(() => {
-    if (!state || !draggedCardId) return null;
-    return getValidDropTargets(state, "human", draggedCardId);
-  }, [state, draggedCardId]);
+    if (!state || !activeCardId) return null;
+    return getValidDropTargets(state, "human", activeCardId);
+  }, [state, activeCardId]);
 
   // Detectar daño recibido por héroes para animar sacudida en HealthBar
   useEffect(() => {
@@ -597,9 +614,16 @@ export function GameClient() {
   const handleStartGame = (config: MatchConfig) => {
     setMatchConfig(config);
     prevHandIdsRef.current = null;
+    seenLimitIdsRef.current.clear();
+    seenConjureTriggerIdsRef.current.clear();
+    seenBastionEventIdsRef.current.clear();
+    pendingDrawDelayMsRef.current = 0;
     setDrawBatch(null);
+    setConjuringUnits({});
+    setBastionPendingOffset({});
     setState(createInitialGameState(config));
     setDraggedCardId(null);
+    setSelectedCardId(null);
     setInspected(null);
     setCombatAnim(null);
     prevHpRef.current = {
@@ -611,9 +635,16 @@ export function GameClient() {
   const handleRematch = () => {
     if (!matchConfig) return;
     prevHandIdsRef.current = null;
+    seenLimitIdsRef.current.clear();
+    seenConjureTriggerIdsRef.current.clear();
+    seenBastionEventIdsRef.current.clear();
+    pendingDrawDelayMsRef.current = 0;
     setDrawBatch(null);
+    setConjuringUnits({});
+    setBastionPendingOffset({});
     setState(createInitialGameState(matchConfig));
     setDraggedCardId(null);
+    setSelectedCardId(null);
     setInspected(null);
     setCombatAnim(null);
     prevHpRef.current = {
@@ -889,6 +920,7 @@ export function GameClient() {
     }
 
     setDraggedCardId(null);
+    setSelectedCardId(null);
     setPendingMove(null);
 
     // En Juicio, Mordida y Cohete Fantástico, el enemigo muere justo en el impacto
@@ -916,6 +948,7 @@ export function GameClient() {
   const handlePass = () => {
     if (isBoardLocked) return;
     setDraggedCardId(null);
+    setSelectedCardId(null);
     setPendingMove(null);
     setState((prev) =>
       prev
@@ -991,32 +1024,112 @@ export function GameClient() {
     handleResolveConjuration({ action: "CAST_ULTIMATE", targetLane: lane });
   };
 
+  // Arrastre táctil (Touch Drag & Drop) para celulares
+  const handleTouchDragStart = (
+    instance: CardInstance,
+    x: number,
+    y: number
+  ) => {
+    if (isBoardLocked) return;
+    touchStartRef.current = { instance, x, y, dragging: false };
+  };
+
+  const handleTouchDragMove = (x: number, y: number) => {
+    const start = touchStartRef.current;
+    if (!start || isBoardLocked) return;
+    const dist = Math.hypot(x - start.x, y - start.y);
+    if (!start.dragging && dist > 10) {
+      start.dragging = true;
+      setDraggedCardId(start.instance.instanceId);
+      setSelectedCardId(null);
+      setInspected(null);
+    }
+    if (start.dragging) {
+      setTouchGhost({ instance: start.instance, x, y });
+    }
+  };
+
+  const handleTouchDragEnd = (x: number, y: number) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    setTouchGhost(null);
+    if (!start || !start.dragging || !state) return;
+
+    const instanceId = start.instance.instanceId;
+    const vt = getValidDropTargets(state, "human", instanceId);
+    const el = document.elementFromPoint(x, y);
+
+    if (vt.canPlay && el) {
+      const envEl = el.closest("[data-drop-env]") as HTMLElement | null;
+      const slotEl = el.closest("[data-drop-slot]") as HTMLElement | null;
+      const heroEl = el.closest("[data-drop-hero]") as HTMLElement | null;
+      const boardEl = el.closest("[data-drop-board]") as HTMLElement | null;
+
+      if (envEl?.dataset.dropEnv !== undefined) {
+        const lane = Number(envEl.dataset.dropEnv) as LaneIndex;
+        if (vt.centralLanes.includes(lane)) {
+          handlePlayCard(instanceId, { lane });
+          return;
+        }
+      }
+
+      if (slotEl?.dataset.dropSlot) {
+        const [ownerStr, laneStr] = slotEl.dataset.dropSlot.split("_");
+        const owner = ownerStr as PlayerId;
+        const lane = Number(laneStr) as LaneIndex;
+        if (
+          vt.slots.some((s) => s.owner === owner && s.lane === lane)
+        ) {
+          handlePlayCard(instanceId, { owner, lane });
+          return;
+        }
+        if (vt.heroTarget === owner && !state.board[owner][lane]) {
+          handlePlayCard(instanceId, { hero: owner });
+          return;
+        }
+      }
+
+      if (heroEl?.dataset.dropHero === "human" && vt.heroTarget === "human") {
+        handlePlayCard(instanceId, { hero: "human" });
+        return;
+      }
+
+      if (boardEl && vt.anyBoardDrop) {
+        handlePlayCard(instanceId);
+        return;
+      }
+    }
+
+    setDraggedCardId(null);
+  };
+
   return (
-    <div className="mx-auto flex min-h-screen max-w-[1440px] flex-col gap-2 px-3 py-2.5 lg:h-screen lg:overflow-hidden lg:px-4">
-      {/* Barra superior unificada */}
-      <header className="cosmic-panel shrink-0 overflow-hidden rounded-2xl">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">
-          <div className="flex items-center gap-3">
-            <h1 className="font-display text-xl font-extrabold tracking-tight">
+    <div className="mx-auto flex h-[100dvh] max-w-[1440px] flex-col gap-1 overflow-hidden px-1 py-1 sm:gap-2 sm:px-3 sm:py-2.5 lg:px-4">
+      {/* Barra superior unificada (compacta en celular, completa en desktop) */}
+      <header className="cosmic-panel shrink-0 overflow-hidden rounded-xl sm:rounded-2xl">
+        <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-3.5 sm:py-2">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <h1 className="font-display text-base font-extrabold tracking-tight sm:text-xl">
               <span className="text-gradient">DestLanes</span>
             </h1>
-            <span className="font-display text-sm font-bold text-slate-300">
+            <span className="font-display text-xs font-bold text-slate-300 sm:text-sm">
               T{state.turn}
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          {/* En celular: solo fase activa; en sm+: barra completa */}
+          <div className="flex items-center gap-1 sm:gap-1.5">
             {PHASE_STEPS.map((step) => {
               const active = state.phase === step.id;
               return (
                 <span
                   key={step.id}
-                  className={`rounded-lg px-3 py-1 font-display text-sm font-bold transition-colors duration-150 ${
+                  className={`rounded-lg px-2 py-0.5 font-display text-xs font-bold transition-colors duration-150 sm:px-3 sm:py-1 sm:text-sm ${
                     active
                       ? step.id === "COMBAT"
                         ? "bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/60"
                         : "bg-[#6c5ce7]/30 text-white ring-1 ring-[#c084fc]/60"
-                      : "text-slate-500"
+                      : "hidden text-slate-500 sm:inline"
                   }`}
                 >
                   {step.label}
@@ -1025,19 +1138,27 @@ export function GameClient() {
             })}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setShowLogsMobile(true)}
+              title="Historial"
+              className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/12 bg-white/[0.05] p-1.5 text-slate-200 transition-[background-color,transform] duration-150 hover:bg-white/[0.1] active:scale-[0.97] xl:hidden"
+            >
+              <ScrollText className="h-3.5 w-3.5 text-[#38bdf8]" />
+            </button>
             <button
               type="button"
               onClick={handleRematch}
               title="Reiniciar partida"
-              className="inline-flex cursor-pointer items-center justify-center rounded-xl border border-white/12 bg-white/[0.05] p-1.5 text-slate-200 transition-[background-color,transform] duration-150 hover:bg-white/[0.1] active:scale-[0.97]"
+              className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/12 bg-white/[0.05] p-1.5 text-slate-200 transition-[background-color,transform] duration-150 hover:bg-white/[0.1] active:scale-[0.97] sm:rounded-xl"
             >
               <RotateCcw className="h-3.5 w-3.5 text-[#38bdf8]" />
             </button>
             <button
               type="button"
               onClick={handleBackToSetup}
-              className="cursor-pointer rounded-xl px-2 py-1 font-display text-xs font-bold text-slate-400 transition-colors hover:text-white"
+              className="cursor-pointer rounded-lg px-1.5 py-1 font-display text-[11px] font-bold text-slate-400 transition-colors hover:text-white sm:rounded-xl sm:px-2 sm:text-xs"
             >
               Inicio
             </button>
@@ -1082,9 +1203,9 @@ export function GameClient() {
         </div>
       )}
 
-      {/* Layout principal: Arena + Historial (minmax(0,1fr) evita ensanchamiento) */}
-      <div className="grid min-h-0 min-w-0 flex-1 gap-2.5 xl:grid-cols-[minmax(0,1fr)_250px]">
-        <div className="flex min-h-0 min-w-0 flex-col gap-2">
+      {/* Layout principal: Arena + Historial (en celular tablero comprimido y centrado verticalmente) */}
+      <div className="grid min-h-0 min-w-0 flex-1 gap-1.5 sm:gap-2.5 xl:grid-cols-[minmax(0,1fr)_250px]">
+        <div className="flex min-h-0 min-w-0 flex-col justify-between gap-1.5 sm:justify-start sm:gap-2">
           <HealthBar
             player={state.players.ai}
             isFirstThisTurn={state.firstPlayer === "ai"}
@@ -1095,7 +1216,7 @@ export function GameClient() {
 
           <Board
             state={state}
-            activeCardId={draggedCardId}
+            activeCardId={activeCardId}
             validTargets={validTargets}
             combatAnim={combatAnim}
             pendingMove={pendingMove}
@@ -1129,27 +1250,40 @@ export function GameClient() {
             isActive={state.activePlayer === "human"}
             isHit={hitHero === "human"}
             canDropHeal={validTargets?.heroTarget === "human"}
+            activeCardId={activeCardId}
             onDropHeal={(id) => handlePlayCard(id, { hero: "human" })}
           />
 
           <Hand
             state={state}
             isLocked={isBoardLocked}
+            selectedCardId={selectedCardId}
+            onSelectCard={(inst) => {
+              if (isBoardLocked) return;
+              setSelectedCardId((prev) =>
+                prev === inst.instanceId ? null : inst.instanceId
+              );
+            }}
             onDragStart={(id) => {
               if (isBoardLocked) return;
               setDraggedCardId(id);
+              setSelectedCardId(null);
               setInspected(null);
             }}
             onDragEnd={() => setDraggedCardId(null)}
-            onInspectCard={(instance) =>
-              setInspected({ kind: "HAND", instance })
-            }
+            onTouchDragStart={handleTouchDragStart}
+            onTouchDragMove={handleTouchDragMove}
+            onTouchDragEnd={handleTouchDragEnd}
+            onInspectCard={(instance) => {
+              setSelectedCardId(null);
+              setInspected({ kind: "HAND", instance });
+            }}
             onPass={handlePass}
           />
         </div>
 
-        {/* Historial lateral compacto */}
-        <aside className="cosmic-panel flex min-h-0 flex-col rounded-2xl p-3">
+        {/* Historial lateral (solo desktop xl+) */}
+        <aside className="cosmic-panel hidden min-h-0 flex-col rounded-2xl p-3 xl:flex">
           <div className="mb-2 flex shrink-0 items-center gap-1.5 border-b border-white/8 pb-2 font-display text-sm font-bold text-slate-200">
             <ScrollText className="h-4 w-4 text-[#38bdf8]" />
             Historial
@@ -1176,6 +1310,64 @@ export function GameClient() {
           target={inspected}
           onClose={() => setInspected(null)}
         />
+      )}
+
+      {/* Carta fantasma siguiendo el dedo al arrastrar en celular */}
+      {touchGhost && (
+        <div
+          style={{ left: touchGhost.x, top: touchGhost.y }}
+          className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 scale-110 opacity-95 drop-shadow-[0_14px_24px_rgba(56,189,248,0.55)]"
+        >
+          <HandCard
+            instance={touchGhost.instance}
+            playable
+            selected
+            forcePortrait
+            onDragStart={() => {}}
+            onDragEnd={() => {}}
+            onInspect={() => {}}
+          />
+        </div>
+      )}
+
+      {/* Drawer móvil de Historial */}
+      {showLogsMobile && (
+        <div
+          onClick={() => setShowLogsMobile(false)}
+          className="fixed inset-0 z-50 flex justify-end bg-[#05050b]/75 backdrop-blur-sm xl:hidden"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="cosmic-panel flex h-full w-72 max-w-[85vw] flex-col p-4"
+          >
+            <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-2">
+              <span className="inline-flex items-center gap-1.5 font-display text-sm font-bold text-white">
+                <ScrollText className="h-4 w-4 text-[#38bdf8]" />
+                Historial
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowLogsMobile(false)}
+                className="cursor-pointer rounded-lg border border-white/10 bg-white/[0.06] p-1 text-slate-300"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 space-y-1.5 overflow-y-auto pr-1 text-xs leading-snug">
+              {state.logs.map((entry) => (
+                <div
+                  key={entry.id}
+                  className={`rounded-md border-l-2 px-2 py-1.5 ${LOG_TONE_CLASS[entry.tone]}`}
+                >
+                  <span className="mr-1.5 font-mono text-[11px] text-slate-400">
+                    T{entry.turn}
+                  </span>
+                  {entry.text}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Modal de Conjuración en 10 HP */}
