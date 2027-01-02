@@ -15,7 +15,7 @@ export function EnergySquareBadge({ value, size = "sm" }: BadgeProps) {
   return (
     <span
       title={`Coste: ${value} de energía`}
-      className={`inline-flex shrink-0 items-center justify-center rounded-md border-2 border-[#0b0916] bg-[#facc15] font-display font-black text-[#0b0916] shadow-[0_2px_6px_rgba(0,0,0,0.55)] ${dim}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-md border-2 border-[#05050a] bg-[#eab308] font-display font-black text-[#05050a] shadow-[0_2px_7px_rgba(0,0,0,0.75)] ${dim}`}
     >
       {value}
     </span>
@@ -38,10 +38,10 @@ export function AttackDiamondBadge({
       : "text-[11px] sm:text-[13px]";
   const fill =
     highlight === "debuff"
-      ? "#64748b"
+      ? "#475569"
       : highlight === "buff"
-        ? "#4ade80"
-        : "#22c55e";
+        ? "#16a34a"
+        : "#15803d";
 
   return (
     <span
@@ -50,19 +50,19 @@ export function AttackDiamondBadge({
     >
       <svg
         viewBox="0 0 36 36"
-        className="h-full w-full drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)]"
+        className="h-full w-full drop-shadow-[0_2px_5px_rgba(0,0,0,0.85)]"
         aria-hidden="true"
       >
         <polygon
           points="18,2 34,18 18,34 2,18"
           fill={fill}
-          stroke="#0b0916"
-          strokeWidth="2.8"
+          stroke="#05050a"
+          strokeWidth="3.2"
           strokeLinejoin="round"
         />
       </svg>
       <span
-        className={`absolute font-display font-black leading-none text-white [text-shadow:0_1px_2px_#0b0916] ${text}`}
+        className={`absolute font-display font-black leading-none text-white [text-shadow:0_1px_3px_#05050a] ${text}`}
       >
         {value}
       </span>
@@ -70,7 +70,7 @@ export function AttackDiamondBadge({
   );
 }
 
-/** Corazón rojo con el número de vida encerrado en su interior */
+/** Corazón rojo fuerte con el número de vida encerrado en su interior */
 export function HealthHeartBadge({
   value,
   size = "sm",
@@ -86,10 +86,10 @@ export function HealthHeartBadge({
       : "text-[11px] sm:text-[13px]";
   const fill =
     highlight === "buff"
-      ? "#fb7185"
+      ? "#e11d48"
       : highlight === "debuff"
-        ? "#b91c1c"
-        : "#ef4444";
+        ? "#7f1d1d"
+        : "#dc2626";
 
   return (
     <span
@@ -98,19 +98,19 @@ export function HealthHeartBadge({
     >
       <svg
         viewBox="0 0 36 36"
-        className="h-full w-full drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)]"
+        className="h-full w-full drop-shadow-[0_2px_5px_rgba(0,0,0,0.85)]"
         aria-hidden="true"
       >
         <path
           d="M18 32 C18 32 4 23 4 12.5 C4 7.5 8 4 12.5 4 C15.2 4 17.2 5.4 18 7.2 C18.8 5.4 20.8 4 23.5 4 C28 4 32 7.5 32 12.5 C32 23 18 32 18 32 Z"
           fill={fill}
-          stroke="#0b0916"
-          strokeWidth="2.8"
+          stroke="#05050a"
+          strokeWidth="3.2"
           strokeLinejoin="round"
         />
       </svg>
       <span
-        className={`absolute -mt-0.5 font-display font-black leading-none text-white [text-shadow:0_1px_2px_#0b0916] ${text}`}
+        className={`absolute -mt-0.5 font-display font-black leading-none text-white [text-shadow:0_1px_3px_#05050a] ${text}`}
       >
         {value}
       </span>

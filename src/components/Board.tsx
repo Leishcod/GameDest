@@ -225,7 +225,7 @@ export function Board({
           onDropPlay(activeCardId);
         }
       }}
-      className={`cosmic-card relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg p-1 transition-[border-color,box-shadow] duration-200 ease-out sm:rounded-2xl sm:p-3 ${
+      className={`cosmic-panel relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg p-1 transition-[border-color,box-shadow] duration-200 ease-out sm:rounded-2xl sm:p-3 ${
         isGlobalTrickActive
           ? "cursor-pointer !border-[#c084fc] shadow-[0_0_36px_rgba(192,132,252,0.32)]"
           : ""
@@ -269,12 +269,14 @@ export function Board({
           const envDropTarget = isCentralLaneValid(lane);
 
           const laneBg = isVolcano
-            ? "lane-volcano border-orange-400/50 bg-gradient-to-b from-orange-950/55 via-rose-950/30 to-orange-950/55"
+            ? "lane-volcano border border-orange-400/50 bg-[#24110c]"
             : isLake
-              ? "lane-lake border-cyan-400/50 bg-gradient-to-b from-cyan-950/55 via-emerald-950/30 to-cyan-950/55"
+              ? "lane-lake border border-cyan-400/50 bg-[#062836]"
               : activeEnv
-                ? ENV_LANE_STYLE[activeEnv.accentColor].bg
-                : "border-white/10 bg-[#100f1c]/65";
+                ? activeEnv.placedBy === "human"
+                  ? "border-2 border-[#38bdf8] bg-[#0b1326] shadow-[inset_0_0_14px_rgba(56,189,248,0.45)]"
+                  : "border-2 border-rose-500 bg-[#240b12] shadow-[inset_0_0_14px_rgba(244,63,94,0.45)]"
+                : "border border-emerald-900/70 bg-[#1b431d]";
 
           const aiSlotValid = isSlotValid("ai", lane) && !envDropTarget;
           const humanSlotValid = isSlotValid("human", lane) && !envDropTarget;
@@ -323,7 +325,7 @@ export function Board({
                   inspectThisEnv();
                 }
               }}
-              className={`relative flex min-h-0 min-w-0 flex-col rounded-lg border p-1 backdrop-blur-md transition-[box-shadow,border-color] duration-200 sm:rounded-xl sm:p-2 ${laneBg} ${
+              className={`relative flex min-h-0 min-w-0 flex-col rounded-lg p-1 backdrop-blur-md transition-[box-shadow,border-color] duration-200 sm:rounded-xl sm:p-2 ${laneBg} ${
                 laneEnvCardId ? "cursor-pointer" : ""
               } ${
                 isCombatLane
@@ -335,7 +337,7 @@ export function Board({
                   : ""
               }`}
             >
-              {/* Escenario visual: Volcán (Col. 1), Lago Curativo (Col. 5) o Entorno central (sin encabezado de stats) */}
+              {/* Escenario visual: Volcán (Col. 1), Lago Curativo (Col. 5), Entorno central o Pasto verde */}
               {isVolcano ? (
                 <EnvironmentBackdrop cardId="env_volcan" />
               ) : isLake ? (
@@ -345,7 +347,12 @@ export function Board({
                   key={`${lane}_${activeEnv.cardId}_${activeEnv.placedBy}`}
                   cardId={activeEnv.cardId}
                 />
-              ) : null}
+              ) : (
+                <EnvironmentBackdrop
+                  cardId="neutral_grass"
+                  laneVariant={lane}
+                />
+              )}
 
               {/* Ráfaga vertical celeste con copos al desplegar a Yeti */}
               {activeVfx

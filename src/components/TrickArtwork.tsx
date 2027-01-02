@@ -260,15 +260,46 @@ export function TrickArtwork({
       case "env_volcan":
         return (
           <g>
-            {/* Volcán con lava ardiente y chispas */}
-            <rect x="14" y="18" width="72" height="64" rx="12" fill="#291713" stroke={ink} strokeWidth="3.4" />
-            <polygon points="20,82 40,34 60,34 80,82" fill="#451a03" stroke={ink} strokeWidth="3" strokeLinejoin="round" />
-            <ellipse cx="50" cy="35" rx="11" ry="4.5" fill="#fbbf24" stroke="#f97316" strokeWidth="2.4" />
-            {/* Ríos de lava */}
-            <path d="M46 38 Q42 54 34 78 M54 38 Q58 56 64 78 M50 39 L50 64" fill="none" stroke="#f97316" strokeWidth="4.2" strokeLinecap="round" />
-            <path d="M46 38 Q42 54 34 78 M54 38 Q58 56 64 78" fill="none" stroke="#fde047" strokeWidth="1.8" strokeLinecap="round" />
-            <circle cx="43" cy="24" r="2.8" fill="#fbbf24" />
-            <circle cx="57" cy="22" r="2.4" fill="#f97316" />
+            {/* Fondo volcánico cálido con humo erupcionando */}
+            <rect x="12" y="14" width="76" height="72" rx="14" fill="#23100d" stroke={ink} strokeWidth="3.4" />
+            {/* Nube de humo sobre el cráter */}
+            <circle cx="44" cy="24" r="7" fill="#57534e" opacity="0.7" />
+            <circle cx="55" cy="21" r="8.5" fill="#78716c" opacity="0.65" />
+            <circle cx="64" cy="26" r="5.5" fill="#57534e" opacity="0.6" />
+            {/* Montaña volcánica robusta con laderas rocosas */}
+            <path
+              d="M14 84 L32 48 L39 36 L61 36 L68 48 L86 84 Z"
+              fill="#572414"
+              stroke={ink}
+              strokeWidth="3.2"
+              strokeLinejoin="round"
+            />
+            {/* Sombra lateral izquierda para dar volumen 3D */}
+            <path
+              d="M14 84 L32 48 L39 36 L48 36 L40 84 Z"
+              fill="#3b160c"
+              opacity="0.7"
+            />
+            {/* Cráter ardiente rebosando lava */}
+            <ellipse cx="50" cy="36" rx="13" ry="5" fill="#f97316" stroke={ink} strokeWidth="2.4" />
+            <ellipse cx="50" cy="35.5" rx="9" ry="2.8" fill="#fef08a" />
+            {/* Lava espesa derramándose por las laderas */}
+            <path
+              d="M40 38 C38 48 42 52 38 60 C35 66 30 72 28 82 L36 82 C38 72 44 64 45 55 C46 49 48 48 50 56 C52 64 49 72 52 82 L58 82 C57 70 59 62 56 51 C55 46 58 45 61 54 C64 63 66 72 70 82 L76 82 C72 70 67 58 63 48 C61 42 61 39 60 38 Z"
+              fill="#f97316"
+            />
+            {/* Núcleo brillante amarillo de la lava */}
+            <path
+              d="M42 39 C41 49 36 62 32 78 M50 39 C51 50 53 64 54 78 M58 39 C61 50 66 64 72 78"
+              fill="none"
+              stroke="#fde047"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+            />
+            {/* Chispas de magma saltando del volcán */}
+            <circle cx="38" cy="27" r="2.6" fill="#fde047" />
+            <circle cx="50" cy="22" r="2.2" fill="#fb923c" />
+            <circle cx="62" cy="28" r="2.4" fill="#fde047" />
           </g>
         );
 

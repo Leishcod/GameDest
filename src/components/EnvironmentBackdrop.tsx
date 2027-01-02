@@ -2,22 +2,115 @@
 
 interface EnvironmentBackdropProps {
   cardId: string;
+  /** Variante de carril (1, 2 o 3) para alternar tonos y flores en el pasto neutro */
+  laneVariant?: number;
 }
 
 /**
  * Escenarios visuales originales en SVG con animación de colocación de 1.5s
- * para los 4 entornos colocables en Col. 2, 3 y 4:
- * - Grieta Sísmica: se abre desde una línea vertical central mostrando las grietas
- * - Niebla: nubes y niebla ploma que se expanden y consolidan
- * - Núcleo de Carga: tubos 1 y 3 bajan desde arriba, tubo 2 sube desde abajo mientras cambia el fondo
- * - Espinas: densas raíces con muchas espinas creciendo desde ambos lados de la línea
+ * para los entornos del tablero 5×2 y el terreno base de pasto neutro.
  */
-export function EnvironmentBackdrop({ cardId }: EnvironmentBackdropProps) {
+export function EnvironmentBackdrop({
+  cardId,
+  laneVariant = 1,
+}: EnvironmentBackdropProps) {
   switch (cardId) {
+    case "neutral_grass": {
+      const isAlt = laneVariant % 2 === 0;
+      const baseFill = isAlt ? "#1b431d" : "#214f23";
+      const patchFill = isAlt ? "#163818" : "#1b441d";
+      const tufts =
+        laneVariant === 1
+          ? [
+              [34, 48],
+              [118, 92],
+              [54, 152],
+              [122, 214],
+              [40, 276],
+              [106, 312],
+            ]
+          : laneVariant === 2
+            ? [
+                [112, 42],
+                [42, 108],
+                [108, 166],
+                [38, 224],
+                [116, 282],
+                [62, 318],
+              ]
+            : [
+                [46, 56],
+                [122, 118],
+                [36, 184],
+                [114, 240],
+                [56, 294],
+                [126, 314],
+              ];
+      const flowers =
+        laneVariant === 1
+          ? [
+              { x: 124, y: 54, c: "#fef08a" },
+              { x: 32, y: 196, c: "#f8fafc" },
+              { x: 118, y: 296, c: "#fbcfe8" },
+            ]
+          : laneVariant === 2
+            ? [
+                { x: 36, y: 66, c: "#f8fafc" },
+                { x: 126, y: 188, c: "#fef08a" },
+                { x: 44, y: 288, c: "#bae6fd" },
+              ]
+            : [
+                { x: 118, y: 74, c: "#fbcfe8" },
+                { x: 42, y: 144, c: "#fef08a" },
+                { x: 108, y: 274, c: "#f8fafc" },
+              ];
+
+      return (
+        <div
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg sm:rounded-xl"
+          style={{ backgroundColor: baseFill }}
+          aria-hidden="true"
+        >
+          <svg
+            viewBox="0 0 160 340"
+            preserveAspectRatio="none"
+            className="h-full w-full"
+          >
+            {/* Parches suaves de césped más oscuro para profundidad sin opacar tropas */}
+            <ellipse cx="44" cy="84" rx="46" ry="30" fill={patchFill} opacity="0.55" />
+            <ellipse cx="116" cy="248" rx="50" ry="34" fill={patchFill} opacity="0.55" />
+            {/* Briznas de pasto */}
+            {tufts.map(([x, y], idx) => (
+              <path
+                key={idx}
+                d={`M${x - 7} ${y + 6} L${x - 2} ${y - 4} L${x + 1} ${y + 5} L${x + 6} ${y - 6} L${x + 9} ${y + 6}`}
+                fill="none"
+                stroke="#3a7d3c"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                opacity="0.72"
+              />
+            ))}
+            {/* Pequeñas florecitas delicadas */}
+            {flowers.map((f, idx) => (
+              <g key={idx} opacity="0.78">
+                <circle cx={f.x - 3} cy={f.y} r="2.2" fill={f.c} />
+                <circle cx={f.x + 3} cy={f.y} r="2.2" fill={f.c} />
+                <circle cx={f.x} cy={f.y - 3} r="2.2" fill={f.c} />
+                <circle cx={f.x} cy={f.y + 3} r="2.2" fill={f.c} />
+                <circle cx={f.x} cy={f.y} r="1.8" fill="#facc15" />
+              </g>
+            ))}
+          </svg>
+        </div>
+      );
+    }
+
     case "env_volcan":
       return (
         <div
-          className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl bg-[#24110c]/90"
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg bg-[#24110c]/90 sm:rounded-xl"
           aria-hidden="true"
         >
           <svg
@@ -26,38 +119,66 @@ export function EnvironmentBackdrop({ cardId }: EnvironmentBackdropProps) {
             className="h-full w-full"
           >
             {/* Roca volcánica basáltica */}
-            <rect width="160" height="340" fill="#2c1510" opacity="0.85" />
-            <polygon points="0,0 52,0 34,95 0,130" fill="#1c0d0a" opacity="0.7" />
-            <polygon points="160,0 108,0 128,110 160,150" fill="#1c0d0a" opacity="0.7" />
+            <rect width="160" height="340" fill="#2c1510" opacity="0.88" />
+            <polygon points="0,0 52,0 34,95 0,130" fill="#1c0d0a" opacity="0.72" />
+            <polygon points="160,0 108,0 128,110 160,150" fill="#1c0d0a" opacity="0.72" />
             <polygon points="0,230 38,270 18,340 0,340" fill="#1c0d0a" opacity="0.75" />
             <polygon points="160,210 120,265 144,340 160,340" fill="#1c0d0a" opacity="0.75" />
-            {/* Ríos de lava brillante */}
+
+            {/* Grietas y ramificaciones de magma hacia ambos lados */}
+            <path
+              d="M72 48 L36 64 L16 54 M36 64 L22 88 M86 106 L126 92 L148 106 M126 92 L140 72 M66 168 L28 156 L10 172 M28 156 L18 134 M84 216 L124 230 L148 218 M124 230 L138 254 M76 278 L34 294 L14 282 M88 308 L128 318 L148 306"
+              fill="none"
+              stroke="#140806"
+              strokeWidth="6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M72 48 L36 64 L16 54 M36 64 L22 88 M86 106 L126 92 L148 106 M126 92 L140 72 M66 168 L28 156 L10 172 M28 156 L18 134 M84 216 L124 230 L148 218 M124 230 L138 254 M76 278 L34 294 L14 282 M88 308 L128 318 L148 306"
+              fill="none"
+              stroke="#f97316"
+              strokeWidth="2.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity="0.9"
+            />
+            <path
+              d="M72 48 L36 64 M86 106 L126 92 M66 168 L28 156 M84 216 L124 230 M76 278 L34 294"
+              fill="none"
+              stroke="#fde047"
+              strokeWidth="1.2"
+              strokeLinecap="round"
+              opacity="0.85"
+            />
+
+            {/* Ríos centrales de lava brillante */}
             <path
               d="M78 0 C64 55 98 110 72 170 C50 225 102 280 82 340"
               fill="none"
               stroke="#ea580c"
-              strokeWidth="22"
-              opacity="0.55"
+              strokeWidth="20"
+              opacity="0.52"
             />
             <path
               d="M78 0 C64 55 98 110 72 170 C50 225 102 280 82 340"
               fill="none"
               stroke="#f97316"
-              strokeWidth="11"
-              opacity="0.85"
+              strokeWidth="10"
+              opacity="0.88"
             />
             <path
               d="M78 0 C64 55 98 110 72 170 C50 225 102 280 82 340"
               fill="none"
               stroke="#fde047"
-              strokeWidth="3.5"
-              opacity="0.85"
+              strokeWidth="3.2"
+              opacity="0.88"
             />
             {/* Cráteres / burbujas de magma */}
-            <circle cx="42" cy="148" r="10" fill="#f97316" opacity="0.45" />
-            <circle cx="118" cy="196" r="12" fill="#f97316" opacity="0.4" />
-            <circle cx="74" cy="90" r="4" fill="#fef08a" opacity="0.9" />
-            <circle cx="88" cy="242" r="4.5" fill="#fef08a" opacity="0.85" />
+            <circle cx="42" cy="148" r="7" fill="#f97316" opacity="0.45" />
+            <circle cx="118" cy="196" r="8" fill="#f97316" opacity="0.4" />
+            <circle cx="74" cy="90" r="3.5" fill="#fef08a" opacity="0.9" />
+            <circle cx="88" cy="242" r="4" fill="#fef08a" opacity="0.85" />
           </svg>
         </div>
       );

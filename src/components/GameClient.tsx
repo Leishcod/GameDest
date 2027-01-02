@@ -782,13 +782,13 @@ export function GameClient() {
       return;
     }
 
-    // 1) Efecto inicial de Volcán y entornos de inicio de combate
+    // 1) Efecto inicial de Volcán y entornos de inicio de combate (pausa legible de 850ms)
     if (!state.combat.volcanoApplied) {
       const timer = setTimeout(() => {
         setState((prev) =>
           prev ? applyGameAction(prev, { type: "STEP_COMBAT" }) : prev
         );
-      }, 650);
+      }, 850);
       return () => clearTimeout(timer);
     }
 
@@ -845,8 +845,8 @@ export function GameClient() {
       }
 
       const preDelay =
-        bothPresent && state.combat.laneStep === "SECOND" ? 260 : 460;
-      const animDuration = humanAttacking || aiAttacking ? 620 : 280;
+        bothPresent && state.combat.laneStep === "SECOND" ? 420 : 620;
+      const animDuration = humanAttacking || aiAttacking ? 640 : 320;
 
       let resolveTimer: ReturnType<typeof setTimeout> | null = null;
       const lungeTimer = setTimeout(() => {
@@ -870,13 +870,13 @@ export function GameClient() {
       };
     }
 
-    // 3) Fin de combate: Lago Curativo (Col. 5) y siguiente turno
+    // 3) Fin de combate: Lago Curativo (Col. 5) y siguiente turno (pausa armoniosa de 850ms)
     const endTimer = setTimeout(() => {
       setCombatAnim(null);
       setState((prev) =>
         prev ? applyGameAction(prev, { type: "STEP_COMBAT" }) : prev
       );
-    }, 650);
+    }, 850);
 
     return () => clearTimeout(endTimer);
   }, [state, isBoardLocked]);
