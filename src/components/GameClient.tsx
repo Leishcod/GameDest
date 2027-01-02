@@ -34,6 +34,7 @@ import {
   InspectedCardTarget,
 } from "./CardInspectorModal";
 import { ConjurationModal } from "./ConjurationModal";
+import { DrawAnimBatch } from "./DrawOverlay";
 import { Hand } from "./Hand";
 import { HealthBar } from "./HealthBar";
 import { StartScreen } from "./StartScreen";
@@ -69,6 +70,8 @@ export function GameClient() {
   const [inspected, setInspected] = useState<InspectedCardTarget | null>(null);
   const [combatAnim, setCombatAnim] = useState<CombatAnimState | null>(null);
   const [pendingMove, setPendingMove] = useState<PendingMoveState | null>(null);
+  const [pendingJuicioConjuration, setPendingJuicioConjuration] =
+    useState(false);
   const [hitHero, setHitHero] = useState<PlayerId | null>(null);
   const [dyingUnits, setDyingUnits] = useState<Record<string, DyingUnitGhost>>(
     {}
@@ -85,9 +88,14 @@ export function GameClient() {
   >({});
   const [damagePopups, setDamagePopups] = useState<Record<string, number>>({});
   const [activeVfx, setActiveVfx] = useState<ActiveTrickVfx[]>([]);
+  const [drawBatch, setDrawBatch] = useState<DrawAnimBatch | null>(null);
 
   const bouncedKeysRef = useRef<Set<string>>(new Set());
   const vfxIdRef = useRef(1);
+  const drawBatchIdRef = useRef(1);
+  const prevHandIdsRef = useRef<{ human: Set<string>; ai: Set<string> } | null>(
+    null
+  );
 
   const prevBoardRef = useRef<Record<PlayerId, (BoardUnit | null)[]>>({
     human: [null, null, null, null, null],
@@ -157,8 +165,14 @@ export function GameClient() {
       const t = action.target;
       const opponent = getOpponent(action.playerId);
 
-      if (def.id === "sobrecarga") {
-        spawnVfx([{ cardId: "sobrecarga" }], 850);
+      if (
+        def.id === "sobrecarga" ||
+        def.id === "ult_cataclismo" ||
+        def.id === "ult_protocolo" ||
+        def.id === "ult_invierno" ||
+        def.id === "ult_infinito"
+      ) {
+        spawnVfx([{ cardId: def.id }], 1050);
       } else if (def.id === "meteoro" && t?.lane !== undefined) {
         const lanes = [t.lane - 1, t.lane, t.lane + 1].filter(
           (l): l is LaneIndex => l >= 0 && l < GAME_CONSTANTS.BOARD_COLUMNS
@@ -358,8 +372,49 @@ export function GameClient() {
     }
   }, [state]);
 
+  // Detectar robo de cartas (turno, habilidades de personaje o trucos) para animarlas en el centro
+  useEffect(() => {
+    if (!state) {
+      prevHandIdsRef.current = null;
+      setDrawBatch(null);
+      return;
+    }
+
+    const currHumanIds = new Set(state.players.human.hand.map((c) => c.instanceId));
+    const currAiIds = new Set(state.players.ai.hand.map((c) => c.instanceId));
+
+    if (!prevHandIdsRef.current) {
+      prevHandIdsRef.current = { human: currHumanIds, ai: currAiIds };
+      return;
+    }
+
+    const prevHuman = prevHandIdsRef.current.human;
+    const prevAi = prevHandIdsRef.current.ai;
+
+    const drawnHuman = state.players.human.hand.filter(
+      (c) => !prevHuman.has(c.instanceId)
+    );
+    const drawnAiCount = state.players.ai.hand.filter(
+      (c) => !prevAi.has(c.instanceId)
+    ).length;
+
+    prevHandIdsRef.current = { human: currHumanIds, ai: currAiIds };
+
+    if (drawnHuman.length > 0 || drawnAiCount > 0) {
+      const id = drawBatchIdRef.current++;
+      setDrawBatch({ id, human: drawnHuman, aiCount: drawnAiCount });
+      const duration = 1280 + Math.max(drawnHuman.length, drawnAiCount) * 120;
+      const t = setTimeout(() => {
+        setDrawBatch((prev) => (prev?.id === id ? null : prev));
+      }, duration);
+      return () => clearTimeout(t);
+    }
+  }, [state]);
+
   const handleStartGame = (config: MatchConfig) => {
     setMatchConfig(config);
+    prevHandIdsRef.current = null;
+    setDrawBatch(null);
     setState(createInitialGameState(config));
     setDraggedCardId(null);
     setInspected(null);
@@ -372,6 +427,8 @@ export function GameClient() {
 
   const handleRematch = () => {
     if (!matchConfig) return;
+    prevHandIdsRef.current = null;
+    setDrawBatch(null);
     setState(createInitialGameState(matchConfig));
     setDraggedCardId(null);
     setInspected(null);
@@ -396,7 +453,27 @@ export function GameClient() {
     if (state.conjurationPause?.playerId === "ai") {
       const timer = setTimeout(() => {
         const action = chooseNextAIAction(state);
-        if (action) {
+        if (action && action.type === "RESOLVE_CONJURATION") {
+          if (action.choice.action === "CAST_ULTIMATE") {
+            const ultId = state.conjurationPause?.ultimateCardId;
+            if (ultId === "ult_juicio") {
+              const targetLane = state.board.human.findIndex((u) => u !== null);
+              if (targetLane >= 0) {
+                spawnVfx(
+                  [
+                    {
+                      cardId: "ult_juicio",
+                      owner: "human",
+                      lane: targetLane as LaneIndex,
+                    },
+                  ],
+                  900
+                );
+              }
+            } else if (ultId) {
+              spawnVfx([{ cardId: ultId }], 1050);
+            }
+          }
           setState((prev) => (prev ? applyGameAction(prev, action) : prev));
         }
       }, 1000);
@@ -547,6 +624,34 @@ export function GameClient() {
   };
 
   const handleResolveConjuration = (choice: ConjurationChoice) => {
+    if (!state?.conjurationPause) return;
+    const ultId = state.conjurationPause.ultimateCardId;
+
+    // Si elige lanzar Juicio gratis y hay unidades enemigas, dejar elegir cuál destruir
+    if (
+      choice.action === "CAST_ULTIMATE" &&
+      ultId === "ult_juicio" &&
+      choice.targetLane === undefined
+    ) {
+      const hasEnemy = state.board.ai.some((u) => u !== null);
+      if (hasEnemy) {
+        setPendingJuicioConjuration(true);
+        return;
+      }
+    }
+
+    if (choice.action === "CAST_ULTIMATE") {
+      if (ultId === "ult_juicio" && choice.targetLane !== undefined) {
+        spawnVfx(
+          [{ cardId: "ult_juicio", owner: "ai", lane: choice.targetLane }],
+          900
+        );
+      } else if (ultId !== "ult_juicio") {
+        spawnVfx([{ cardId: ultId }], 1050);
+      }
+    }
+
+    setPendingJuicioConjuration(false);
     setState((prev) =>
       prev
         ? applyGameAction(prev, {
@@ -558,27 +663,31 @@ export function GameClient() {
     );
   };
 
+  const handleSelectJuicioTarget = (lane: LaneIndex) => {
+    handleResolveConjuration({ action: "CAST_ULTIMATE", targetLane: lane });
+  };
+
   return (
     <div className="mx-auto flex min-h-screen max-w-[1440px] flex-col gap-2 px-3 py-2.5 lg:h-screen lg:overflow-hidden lg:px-4">
       {/* Barra superior unificada */}
       <header className="cosmic-panel shrink-0 overflow-hidden rounded-2xl">
         <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">
           <div className="flex items-center gap-3">
-            <h1 className="font-display text-lg font-extrabold tracking-tight">
+            <h1 className="font-display text-xl font-extrabold tracking-tight">
               <span className="text-gradient">DestLanes</span>
             </h1>
-            <span className="font-display text-xs font-bold text-slate-400">
+            <span className="font-display text-sm font-bold text-slate-300">
               T{state.turn}
             </span>
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5">
             {PHASE_STEPS.map((step) => {
               const active = state.phase === step.id;
               return (
                 <span
                   key={step.id}
-                  className={`rounded-lg px-2.5 py-1 font-display text-xs font-bold transition-colors duration-150 ${
+                  className={`rounded-lg px-3 py-1 font-display text-sm font-bold transition-colors duration-150 ${
                     active
                       ? step.id === "COMBAT"
                         ? "bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/60"
@@ -621,6 +730,20 @@ export function GameClient() {
         </div>
       )}
 
+      {/* Banner de selección de enemigo para Juicio */}
+      {pendingJuicioConjuration && (
+        <div className="flex shrink-0 items-center justify-between gap-2 rounded-xl border border-[#c084fc]/70 bg-[#6c5ce7]/25 px-4 py-1.5 font-display text-xs font-bold text-[#e9d5ff]">
+          <span>Juicio: haz clic en la unidad enemiga que quieres destruir.</span>
+          <button
+            type="button"
+            onClick={() => setPendingJuicioConjuration(false)}
+            className="cursor-pointer rounded-lg bg-white/10 px-2.5 py-0.5 text-[11px] hover:bg-white/20"
+          >
+            Volver
+          </button>
+        </div>
+      )}
+
       {/* Banner de selección de línea destino para Furtivador */}
       {pendingMove && (
         <div className="flex shrink-0 items-center justify-between gap-2 rounded-xl border border-[#c084fc]/60 bg-[#6c5ce7]/20 px-4 py-1.5 font-display text-xs font-bold text-[#e9d5ff]">
@@ -652,6 +775,7 @@ export function GameClient() {
             validTargets={validTargets}
             combatAnim={combatAnim}
             pendingMove={pendingMove}
+            pendingJuicioTarget={pendingJuicioConjuration}
             dyingUnits={dyingUnits}
             bouncedUnits={bouncedUnits}
             deployingUnits={deployingUnits}
@@ -659,8 +783,10 @@ export function GameClient() {
             bonusAttackSlots={bonusAttackSlots}
             damagePopups={damagePopups}
             activeVfx={activeVfx}
+            drawBatch={drawBatch}
             onDropPlay={handlePlayCard}
             onSelectMoveDestination={handleSelectMoveDestination}
+            onSelectJuicioTarget={handleSelectJuicioTarget}
             onInspectUnit={(unit, effectiveAttack, effectiveHealth) =>
               setInspected({
                 kind: "UNIT",
@@ -696,17 +822,17 @@ export function GameClient() {
 
         {/* Historial lateral compacto */}
         <aside className="cosmic-panel flex min-h-0 flex-col rounded-2xl p-3">
-          <div className="mb-2 flex shrink-0 items-center gap-1.5 border-b border-white/8 pb-2 font-display text-xs font-bold text-slate-300">
-            <ScrollText className="h-3.5 w-3.5 text-[#38bdf8]" />
+          <div className="mb-2 flex shrink-0 items-center gap-1.5 border-b border-white/8 pb-2 font-display text-sm font-bold text-slate-200">
+            <ScrollText className="h-4 w-4 text-[#38bdf8]" />
             Historial
           </div>
-          <div className="flex-1 space-y-1.5 overflow-y-auto pr-1 text-[11px] leading-snug">
+          <div className="flex-1 space-y-1.5 overflow-y-auto pr-1 text-xs leading-snug">
             {state.logs.map((entry) => (
               <div
                 key={entry.id}
-                className={`rounded-md border-l-2 px-2 py-1 ${LOG_TONE_CLASS[entry.tone]}`}
+                className={`rounded-md border-l-2 px-2 py-1.5 ${LOG_TONE_CLASS[entry.tone]}`}
               >
-                <span className="mr-1.5 font-mono text-[10px] text-slate-500">
+                <span className="mr-1.5 font-mono text-[11px] text-slate-400">
                   T{entry.turn}
                 </span>
                 {entry.text}
@@ -725,12 +851,13 @@ export function GameClient() {
       )}
 
       {/* Modal de Conjuración en 10 HP */}
-      {state.conjurationPause?.playerId === "human" && (
-        <ConjurationModal
-          pause={state.conjurationPause}
-          onResolve={handleResolveConjuration}
-        />
-      )}
+      {state.conjurationPause?.playerId === "human" &&
+        !pendingJuicioConjuration && (
+          <ConjurationModal
+            pause={state.conjurationPause}
+            onResolve={handleResolveConjuration}
+          />
+        )}
 
       {/* Modal de Victoria / Derrota */}
       {state.phase === "GAME_OVER" && state.winner && (

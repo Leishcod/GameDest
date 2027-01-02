@@ -39,11 +39,11 @@ export function Hand({
 
   return (
     <div className="cosmic-panel rounded-2xl px-3 py-2">
-      <div className="mb-1 flex items-center justify-between px-1 text-[11px]">
-        <span className="font-display font-bold text-slate-300">
+      <div className="mb-1 flex items-center justify-between px-1 text-xs">
+        <span className="font-display font-bold text-slate-200">
           Mano ({hand.length})
         </span>
-        <span className="text-slate-400">{hint}</span>
+        <span className="text-slate-300">{hint}</span>
       </div>
 
       <div className="flex items-center gap-3">
@@ -84,7 +84,7 @@ export function Hand({
               type="button"
               disabled={!canHumanPass}
               onClick={onPass}
-              className={`flex h-[92px] w-[108px] flex-col items-center justify-center gap-1.5 rounded-2xl font-display text-xs font-extrabold uppercase tracking-wider ${
+              className={`flex h-[92px] w-[112px] flex-col items-center justify-center gap-1.5 rounded-2xl font-display text-sm font-extrabold uppercase tracking-wider ${
                 canHumanPass
                   ? "btn-cosmic cursor-pointer"
                   : "cursor-not-allowed border border-white/10 bg-white/[0.04] text-slate-500"

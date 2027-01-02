@@ -2,18 +2,15 @@
 
 import { CARD_CATALOG } from "@/game/cards";
 import { BoardUnit, CardDefinition } from "@/game/types";
-import {
-  Crosshair,
-  Heart,
-  Play,
-  Shield,
-  Swords,
-  X,
-  Zap,
-} from "lucide-react";
+import { Crosshair, Play, Shield, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { BoardUnitCard, HandCard } from "./CardView";
 import { EnvironmentBackdrop } from "./EnvironmentBackdrop";
+import {
+  AttackDiamondBadge,
+  EnergySquareBadge,
+  HealthHeartBadge,
+} from "./StatBadges";
 import { CenterBoardTrickVfx, SlotTrickVfx } from "./TrickVfx";
 
 type GalleryTab =
@@ -38,6 +35,14 @@ type PreviewAnimMode =
   | "attack_down"
   | "hit"
   | "dead";
+
+const CENTER_VFX_IDS = new Set([
+  "sobrecarga",
+  "ult_cataclismo",
+  "ult_protocolo",
+  "ult_invierno",
+  "ult_infinito",
+]);
 
 function makePreviewUnit(def: CardDefinition): BoardUnit {
   return {
@@ -115,11 +120,12 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
     setAnimKey((k) => k + 1);
     setTimeout(() => {
       setTrickPlaying(true);
-      setTimeout(() => setTrickPlaying(false), 900);
+      setTimeout(() => setTrickPlaying(false), 1100);
     }, 20);
   };
 
   const dummyUnit = useMemo(() => makePreviewUnit(CARD_CATALOG.comando), []);
+  const dummyEnemy = useMemo(() => makePreviewUnit(CARD_CATALOG.pollo), []);
 
   return (
     <div
@@ -128,15 +134,15 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="cosmic-card animate-modal-pop flex max-h-[90vh] w-full max-w-6xl flex-col p-5"
+        className="cosmic-card animate-modal-pop flex max-h-[92vh] w-full max-w-6xl flex-col p-5"
       >
         {/* Cabecera */}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
           <div>
-            <h2 className="font-display text-xl font-extrabold text-white">
+            <h2 className="font-display text-2xl font-extrabold text-white">
               Extra · <span className="text-gradient">Galería de Cartas</span>
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-sm text-slate-400">
               Inspecciona todas las cartas, sus stats y prueba sus animaciones en
               vivo.
             </p>
@@ -160,7 +166,7 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`cursor-pointer rounded-xl px-3.5 py-1.5 font-display text-xs font-extrabold tracking-wider transition-colors ${
+                className={`cursor-pointer rounded-xl px-4 py-2 font-display text-sm font-extrabold tracking-wider transition-colors ${
                   active
                     ? "bg-[#6c5ce7]/35 text-white ring-1 ring-[#c084fc]/70"
                     : "border border-white/10 bg-white/[0.04] text-slate-400 hover:text-white"
@@ -173,7 +179,7 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
         </div>
 
         {/* Contenido: Grilla de cartas + Panel de inspección/animación */}
-        <div className="grid min-h-0 flex-1 gap-5 overflow-hidden lg:grid-cols-[1fr_360px]">
+        <div className="grid min-h-0 flex-1 gap-5 overflow-hidden lg:grid-cols-[1fr_370px]">
           {/* Lista de cartas */}
           <div className="flex flex-wrap content-start gap-3 overflow-y-auto pr-2 pt-2">
             {filteredCards.map((card) => {
@@ -209,7 +215,7 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <span className="font-display text-[10px] font-bold uppercase tracking-widest text-[#c4b5fd]">
+                    <span className="font-display text-xs font-bold uppercase tracking-widest text-[#c4b5fd]">
                       {selectedCard.subcategory
                         ? `${selectedCard.type}-${selectedCard.subcategory}`
                         : selectedCard.type}
@@ -218,23 +224,20 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
                       {selectedCard.name}
                     </h3>
                   </div>
-                  <span className="inline-flex items-center gap-1 rounded-xl bg-amber-500/18 px-2.5 py-1 font-display text-sm font-extrabold text-amber-300 ring-1 ring-amber-400/40">
-                    <Zap className="h-3.5 w-3.5 fill-amber-400/50" />
-                    {selectedCard.cost}
-                  </span>
+                  <EnergySquareBadge value={selectedCard.cost} size="md" />
                 </div>
 
-                {/* Stats completas */}
+                {/* Stats completas con los nuevos íconos */}
                 {selectedCard.type === "PERSONAJE" && (
-                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500/18 px-2.5 py-1 font-display text-xs font-extrabold text-amber-300 ring-1 ring-amber-400/35">
-                      <Swords className="h-3.5 w-3.5" />
-                      Daño {selectedCard.attack}
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/18 px-2.5 py-1 font-display text-xs font-extrabold text-emerald-300 ring-1 ring-emerald-400/35">
-                      <Heart className="h-3.5 w-3.5 fill-emerald-400/30" />
-                      Vida {selectedCard.health}
-                    </span>
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
+                    <AttackDiamondBadge
+                      value={selectedCard.attack ?? 0}
+                      size="md"
+                    />
+                    <HealthHeartBadge
+                      value={selectedCard.health ?? 0}
+                      size="md"
+                    />
                     {(selectedCard.protection ?? 0) > 0 && (
                       <span className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1 text-xs font-semibold text-slate-200">
                         <Shield className="h-3.5 w-3.5" />
@@ -250,68 +253,86 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
                   </div>
                 )}
 
-                <p className="mt-3 rounded-xl border border-white/8 bg-white/[0.03] p-3 text-xs leading-relaxed text-slate-200">
+                <p className="mt-3 rounded-xl border border-white/8 bg-white/[0.03] p-3.5 text-sm leading-relaxed text-slate-100">
                   {selectedCard.description}
                 </p>
               </div>
 
               {/* Escenario de prueba de animaciones */}
               <div>
-                <div className="mb-1.5 font-display text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <div className="mb-1.5 font-display text-xs font-bold uppercase tracking-wider text-slate-400">
                   Vista previa en partida
                 </div>
 
-                <div className="relative flex h-56 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-[#080713]">
-                  {selectedCard.subcategory === "ENTORNO" ? (
-                    <>
+                {selectedCard.subcategory === "ENTORNO" ? (
+                  /* Vista previa con proporción real vertical de 1 línea del tablero */
+                  <div className="flex justify-center py-1">
+                    <div className="relative flex h-[286px] w-[166px] flex-col overflow-hidden rounded-xl border border-white/20 p-2 shadow-xl">
                       <EnvironmentBackdrop cardId={selectedCard.id} />
-                      <div className="relative z-10 h-36 w-32">
-                        <BoardUnitCard unit={dummyUnit} />
+                      <div className="relative z-10 mb-1 flex items-center justify-between text-[10px] font-bold text-white/90">
+                        <span className="truncate">{selectedCard.name}</span>
+                        <span>{selectedCard.environmentConfig?.shortLabel}</span>
                       </div>
-                    </>
-                  ) : selectedCard.type === "PERSONAJE" ? (
-                    <div key={animKey} className="h-40 w-32">
-                      <BoardUnitCard
-                        unit={makePreviewUnit(selectedCard)}
-                        isDeploying={animMode === "deploy"}
-                        attackDirection={
-                          animMode === "attack_up"
-                            ? "up"
-                            : animMode === "attack_down"
-                              ? "down"
-                              : null
-                        }
-                        damagePopup={animMode === "hit" ? 2 : null}
-                        isDying={animMode === "dead"}
-                      />
+                      <div className="relative z-10 flex flex-1 items-center justify-center rounded-lg bg-[#07070e]/20">
+                        <div className="h-[112px] w-[112px]">
+                          <BoardUnitCard unit={dummyEnemy} />
+                        </div>
+                      </div>
+                      <div className="relative z-10 my-1 h-px w-full bg-white/15" />
+                      <div className="relative z-10 flex flex-1 items-center justify-center rounded-lg bg-[#07070e]/20">
+                        <div className="h-[112px] w-[112px]">
+                          <BoardUnitCard unit={dummyUnit} />
+                        </div>
+                      </div>
                     </div>
-                  ) : (
-                    <div className="relative flex h-full w-full items-center justify-center">
-                      {trickPlaying && selectedCard.id === "sobrecarga" && (
-                        <CenterBoardTrickVfx cardId="sobrecarga" />
-                      )}
-                      {trickPlaying && selectedCard.id !== "sobrecarga" && (
-                        <SlotTrickVfx cardId={selectedCard.id} />
-                      )}
-                      <div key={animKey} className="h-36 w-32">
+                  </div>
+                ) : (
+                  <div className="relative flex h-56 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-[#080713]">
+                    {selectedCard.type === "PERSONAJE" ? (
+                      <div key={animKey} className="h-40 w-32">
                         <BoardUnitCard
-                          unit={dummyUnit}
-                          isBouncing={
-                            trickPlaying && selectedCard.id === "trampolin"
-                          }
-                          isDashIn={
-                            trickPlaying && selectedCard.id === "furtivador"
-                          }
+                          unit={makePreviewUnit(selectedCard)}
+                          isDeploying={animMode === "deploy"}
                           attackDirection={
-                            trickPlaying && selectedCard.id === "adrenalina"
+                            animMode === "attack_up"
                               ? "up"
-                              : null
+                              : animMode === "attack_down"
+                                ? "down"
+                                : null
                           }
+                          damagePopup={animMode === "hit" ? 2 : null}
+                          isDying={animMode === "dead"}
                         />
                       </div>
-                    </div>
-                  )}
-                </div>
+                    ) : (
+                      <div className="relative flex h-full w-full items-center justify-center">
+                        {trickPlaying && CENTER_VFX_IDS.has(selectedCard.id) && (
+                          <CenterBoardTrickVfx cardId={selectedCard.id} />
+                        )}
+                        {trickPlaying &&
+                          !CENTER_VFX_IDS.has(selectedCard.id) && (
+                            <SlotTrickVfx cardId={selectedCard.id} />
+                          )}
+                        <div key={animKey} className="h-36 w-32">
+                          <BoardUnitCard
+                            unit={dummyUnit}
+                            isBouncing={
+                              trickPlaying && selectedCard.id === "trampolin"
+                            }
+                            isDashIn={
+                              trickPlaying && selectedCard.id === "furtivador"
+                            }
+                            attackDirection={
+                              trickPlaying && selectedCard.id === "adrenalina"
+                                ? "up"
+                                : null
+                            }
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Controles de prueba */}
                 {selectedCard.type === "PERSONAJE" ? (
@@ -330,7 +351,7 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
                         key={mode}
                         type="button"
                         onClick={() => triggerCharAnim(mode)}
-                        className={`cursor-pointer rounded-lg px-2 py-1.5 font-display text-[11px] font-bold transition-colors ${
+                        className={`cursor-pointer rounded-lg px-2 py-2 font-display text-xs font-bold transition-colors ${
                           animMode === mode
                             ? "bg-[#6c5ce7]/40 text-white ring-1 ring-[#c084fc]/70"
                             : "border border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/[0.1]"

@@ -87,7 +87,7 @@ export function StartScreen({ onStartGame }: StartScreenProps) {
 
       {/* Paso 1: Elegir Ultimate */}
       <section className="cosmic-card p-5">
-        <h2 className="mb-3.5 font-display text-sm font-bold uppercase tracking-wider text-slate-200">
+        <h2 className="mb-3.5 font-display text-base font-bold uppercase tracking-wider text-slate-100">
           1. Elige tu Ultimate
         </h2>
 
@@ -118,7 +118,7 @@ export function StartScreen({ onStartGame }: StartScreenProps) {
           type="button"
           disabled={!winner || rolling}
           onClick={handleLaunch}
-          className="btn-cosmic inline-flex cursor-pointer items-center gap-2 rounded-2xl px-8 py-3.5 font-display text-sm font-extrabold uppercase tracking-wider disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none disabled:hover:transform-none"
+          className="btn-cosmic inline-flex cursor-pointer items-center gap-2 rounded-2xl px-9 py-3.5 font-display text-base font-extrabold uppercase tracking-wider disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none disabled:hover:transform-none"
         >
           <Play className="h-4 w-4 fill-white" />
           Jugar

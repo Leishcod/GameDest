@@ -62,19 +62,19 @@ export function HealthBar({
         {isActive && (
           <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
         )}
-        <span className="font-display text-sm font-bold text-white">
+        <span className="font-display text-base font-bold text-white">
           {player.name}
         </span>
-        <span className="inline-flex items-center gap-1 font-display text-sm font-extrabold">
+        <span className="inline-flex items-center gap-1 font-display text-base font-extrabold">
           <Heart
-            className={`h-3.5 w-3.5 ${
+            className={`h-4 w-4 ${
               player.hp <= 10
                 ? "fill-amber-400 text-amber-400"
                 : "fill-rose-500 text-rose-400"
             }`}
           />
           <span className="text-white">{player.hp}</span>
-          <span className="text-xs font-normal text-slate-400">
+          <span className="text-sm font-normal text-slate-400">
             /{player.maxHp}
           </span>
         </span>
@@ -114,12 +114,12 @@ export function HealthBar({
       </div>
 
       {/* Recursos compactos */}
-      <div className="flex shrink-0 items-center gap-3 text-xs">
+      <div className="flex shrink-0 items-center gap-3.5 text-sm">
         <span
           className="inline-flex items-center gap-1 font-display font-extrabold text-amber-300"
           title="Energía"
         >
-          <Zap className="h-3.5 w-3.5 fill-amber-400/40" />
+          <Zap className="h-4 w-4 fill-amber-400/40" />
           {player.energy}/{player.maxEnergy}
         </span>
 
@@ -129,7 +129,7 @@ export function HealthBar({
           }`}
           title="Cartas en mazo"
         >
-          <Layers className="h-3.5 w-3.5 text-[#a29bfe]" />
+          <Layers className="h-4 w-4 text-[#a29bfe]" />
           {player.deck.length}
         </span>
 

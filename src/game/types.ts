@@ -141,7 +141,7 @@ export interface ConjurationPauseState {
 }
 
 export type ConjurationChoice =
-  | { action: "CAST_ULTIMATE" }
+  | { action: "CAST_ULTIMATE"; targetLane?: LaneIndex }
   | { action: "CAST_SUPPORT" }
   | { action: "SAVE_BOTH" };
 

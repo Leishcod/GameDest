@@ -772,6 +772,21 @@ function executeCardEffect(
     }
 
     case "DESTROY_STRONGEST_ENEMY_UNIT": {
+      // Si el jugador eligió una unidad enemiga específica (Juicio), destruye esa; si no, la más fuerte
+      if (
+        target?.lane !== undefined &&
+        state.board[opponentId][target.lane] !== null
+      ) {
+        const chosen = state.board[opponentId][target.lane]!;
+        state.board[opponentId][target.lane] = null;
+        addLog(
+          state,
+          `Juicio destruye a ${chosen.name} (Col. ${target.lane + 1}).`,
+          "trick"
+        );
+        break;
+      }
+
       let bestLane = -1;
       let bestAttack = -1;
       let bestHealth = -1;
@@ -791,7 +806,7 @@ function executeCardEffect(
         state.board[opponentId][bestLane] = null;
         addLog(
           state,
-          `Juicio del Vacío destruye a ${doomed.name} (Col. ${bestLane + 1}).`,
+          `Juicio destruye a ${doomed.name} (Col. ${bestLane + 1}).`,
           "trick"
         );
       }
@@ -1508,13 +1523,18 @@ export function resolveConjuration(
       "threshold"
     );
 
+    const castTarget: PlayTarget | undefined =
+      choice.action === "CAST_ULTIMATE" && choice.targetLane !== undefined
+        ? { owner: getOpponent(playerId), lane: choice.targetLane }
+        : undefined;
+
     for (const eff of castDef.trickEffects ?? []) {
       if (next.phase === "GAME_OVER" || next.conjurationPause !== null) break;
       executeCardEffect(
         next,
         playerId,
         eff,
-        undefined,
+        castTarget,
         pause.resumePhase,
         pause.resumeCombatLane
       );

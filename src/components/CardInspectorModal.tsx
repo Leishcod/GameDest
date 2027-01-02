@@ -7,15 +7,17 @@ import { BoardUnit, CardAccent, CardInstance } from "@/game/types";
 import {
   Crosshair,
   Droplets,
-  Heart,
   Shield,
   Snowflake,
-  Swords,
   X,
-  Zap,
 } from "lucide-react";
 import { useEffect } from "react";
 import { CharacterSprite } from "./CharacterSprite";
+import {
+  AttackDiamondBadge,
+  EnergySquareBadge,
+  HealthHeartBadge,
+} from "./StatBadges";
 import { TrickArtwork } from "./TrickArtwork";
 
 export type InspectedCardTarget =
@@ -115,12 +117,9 @@ export function CardInspectorModal({
 
           <div className="relative z-10">
             {/* Tipo y Coste */}
-            <div className="flex items-center gap-2 pr-8">
-              <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500/15 px-2 py-0.5 font-display text-xs font-extrabold text-amber-300 ring-1 ring-amber-400/35">
-                <Zap className="h-3.5 w-3.5 fill-amber-400/45" />
-                {cost}
-              </span>
-              <span className="font-display text-xs font-bold uppercase tracking-wider text-[#c4b5fd]">
+            <div className="flex items-center gap-2.5 pr-8">
+              <EnergySquareBadge value={cost} size="md" />
+              <span className="font-display text-sm font-bold uppercase tracking-wider text-[#c4b5fd]">
                 {typeLabel}
               </span>
             </div>
@@ -144,20 +143,14 @@ export function CardInspectorModal({
 
             {/* Nombre + Stats de combate */}
             <div className="mt-4 flex items-center justify-between gap-2">
-              <h2 className="font-display text-xl font-extrabold text-white">
+              <h2 className="font-display text-2xl font-extrabold text-white">
                 {def.name}
               </h2>
 
               {isUnit && (
                 <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500/18 px-2.5 py-1 font-display text-sm font-extrabold text-amber-300 ring-1 ring-amber-400/35">
-                    <Swords className="h-4 w-4" />
-                    {attack}
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/18 px-2.5 py-1 font-display text-sm font-extrabold text-emerald-300 ring-1 ring-emerald-400/35">
-                    <Heart className="h-4 w-4 fill-emerald-400/30" />
-                    {health}
-                  </span>
+                  <AttackDiamondBadge value={attack} size="md" />
+                  <HealthHeartBadge value={health} size="md" />
                 </div>
               )}
             </div>
@@ -168,7 +161,7 @@ export function CardInspectorModal({
               frozen ||
               immune ||
               lakeCount !== null) && (
-              <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+              <div className="mt-3 flex flex-wrap gap-1.5 text-xs font-semibold">
                 {protection > 0 && (
                   <span className="inline-flex items-center gap-1 rounded-lg bg-slate-500/20 px-2 py-0.5 text-slate-200 ring-1 ring-white/15">
                     <Shield className="h-3 w-3" />
@@ -203,11 +196,11 @@ export function CardInspectorModal({
             )}
 
             {/* Habilidad completa */}
-            <div className="mt-3.5 rounded-xl border border-white/10 bg-[#080712]/80 p-3.5">
-              <div className="mb-1 font-display text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="mt-3.5 rounded-xl border border-white/10 bg-[#080712]/80 p-4">
+              <div className="mb-1 font-display text-xs font-bold uppercase tracking-wider text-slate-400">
                 Habilidad
               </div>
-              <p className="text-sm leading-relaxed text-slate-200">
+              <p className="text-base leading-relaxed text-slate-100">
                 {def.description}
               </p>
             </div>

@@ -427,9 +427,9 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     tier: "ULTIMATE_TRUCO",
     cost: 1,
     description:
-      "Destruye una unidad enemiga y robas 1 carta (si es personaje, obtiene +2/+2).",
+      "Destruye la unidad enemiga que elijas y robas 1 carta (si es personaje, obtiene +2/+2).",
     accentColor: "violet",
-    targetType: "NONE",
+    targetType: "ENEMY_UNIT",
     trickEffects: [
       { kind: "DESTROY_STRONGEST_ENEMY_UNIT" },
       { kind: "DRAW_BUFFED_CARD", attack: 2, health: 2 },

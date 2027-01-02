@@ -25,10 +25,10 @@ export function ConjurationModal({ pause, onResolve }: ConjurationModalProps) {
                 <ShieldAlert className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="font-display text-xl font-extrabold text-white">
+                <h2 className="font-display text-2xl font-extrabold text-white">
                   Conjuración · 10 HP
                 </h2>
-                <p className="text-xs text-slate-400">
+                <p className="text-sm text-slate-300">
                   Lanza 1 carta gratis ahora (la otra va a tu mano) o guarda
                   ambas con coste 1.
                 </p>
@@ -45,7 +45,7 @@ export function ConjurationModal({ pause, onResolve }: ConjurationModalProps) {
                 <button
                   type="button"
                   onClick={() => onResolve({ action: "CAST_ULTIMATE" })}
-                  className="btn-cosmic w-full cursor-pointer rounded-xl py-2.5 font-display text-xs font-extrabold uppercase tracking-wider"
+                  className="btn-cosmic w-full cursor-pointer rounded-xl py-2.5 font-display text-sm font-extrabold uppercase tracking-wider"
                 >
                   Lanzar gratis
                 </button>
@@ -59,7 +59,7 @@ export function ConjurationModal({ pause, onResolve }: ConjurationModalProps) {
                 <button
                   type="button"
                   onClick={() => onResolve({ action: "CAST_SUPPORT" })}
-                  className="w-full cursor-pointer rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/15 py-2.5 font-display text-xs font-extrabold uppercase tracking-wider text-cyan-100 transition-[background-color,transform] duration-150 hover:bg-[#38bdf8]/25 active:scale-[0.97]"
+                  className="w-full cursor-pointer rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/15 py-2.5 font-display text-sm font-extrabold uppercase tracking-wider text-cyan-100 transition-[background-color,transform] duration-150 hover:bg-[#38bdf8]/25 active:scale-[0.97]"
                 >
                   Lanzar gratis
                 </button>
@@ -70,7 +70,7 @@ export function ConjurationModal({ pause, onResolve }: ConjurationModalProps) {
               <button
                 type="button"
                 onClick={() => onResolve({ action: "SAVE_BOTH" })}
-                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] py-2.5 font-display text-xs font-bold uppercase tracking-wider text-slate-200 transition-[background-color,border-color,transform] duration-150 hover:border-[#a29bfe]/50 hover:bg-white/[0.11] active:scale-[0.98]"
+                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] py-2.5 font-display text-sm font-bold uppercase tracking-wider text-slate-200 transition-[background-color,border-color,transform] duration-150 hover:border-[#a29bfe]/50 hover:bg-white/[0.11] active:scale-[0.98]"
               >
                 <BookmarkPlus className="h-4 w-4 text-[#38bdf8]" />
                 Guardar ambas en mano (coste 1)

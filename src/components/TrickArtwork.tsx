@@ -181,37 +181,94 @@ export function TrickArtwork({
       case "ult_protocolo":
         return (
           <g>
-            <circle cx="34" cy="46" r="16" fill="#f1f5f9" stroke={ink} strokeWidth="3" />
-            <circle cx="34" cy="46" r="6" fill="#38bdf8" />
-            <circle cx="66" cy="56" r="16" fill="#f1f5f9" stroke={ink} strokeWidth="3" />
-            <circle cx="66" cy="56" r="6" fill="#38bdf8" />
-            <path d="M44 20 H56 V32 H68 V44 H56 V56 H44 V44 H32 V32 H44 Z" fill="#34d399" stroke={ink} strokeWidth="2.5" opacity="0.85" />
+            {/* Gran cruz verde + de fondo */}
+            <path
+              d="M40 12 H60 V40 H88 V60 H60 V88 H40 V60 H12 V40 H40 Z"
+              fill="#22c55e"
+              stroke={ink}
+              strokeWidth="3.2"
+              strokeLinejoin="round"
+              opacity="0.92"
+            />
+            {/* Figura del Dron protagonista en primer plano */}
+            <ellipse cx="22" cy="54" rx="10" ry="5" fill="#38bdf8" stroke={ink} strokeWidth="2.6" />
+            <ellipse cx="78" cy="54" rx="10" ry="5" fill="#38bdf8" stroke={ink} strokeWidth="2.6" />
+            <line x1="50" y1="22" x2="50" y2="33" stroke={ink} strokeWidth="3" />
+            <circle cx="50" cy="19" r="5" fill="#22d3ee" stroke={ink} strokeWidth="2.4" />
+            <circle cx="50" cy="54" r="22" fill="#f1f5f9" stroke={ink} strokeWidth="3.2" />
+            <circle cx="50" cy="56" r="11" fill="#0f172a" stroke={ink} strokeWidth="2.6" />
+            <circle cx="50" cy="56" r="6" fill="#38bdf8" />
+            <circle cx="52.5" cy="53.5" r="2.2" fill="#e0f2fe" />
           </g>
         );
 
       case "ult_juicio":
         return (
           <g>
-            <polygon points="50,12 58,64 50,86 42,64" fill="#c084fc" stroke={ink} strokeWidth="3.2" strokeLinejoin="round" />
-            <rect x="30" y="60" width="40" height="8" rx="4" fill="#fbbf24" stroke={ink} strokeWidth="2.8" />
+            {/* Martillo de juicio (mazo judicial épico) */}
+            <circle cx="50" cy="50" r="36" fill="#8b5cf6" opacity="0.22" />
+            <g transform="rotate(-32 50 50)">
+              {/* Mango */}
+              <rect x="45" y="42" width="10" height="46" rx="4" fill="#b45309" stroke={ink} strokeWidth="3" />
+              {/* Cabeza del martillo */}
+              <rect x="20" y="18" width="60" height="26" rx="6" fill="#c084fc" stroke={ink} strokeWidth="3.4" />
+              <rect x="16" y="15" width="11" height="32" rx="4" fill="#fbbf24" stroke={ink} strokeWidth="2.8" />
+              <rect x="73" y="15" width="11" height="32" rx="4" fill="#fbbf24" stroke={ink} strokeWidth="2.8" />
+              <rect x="34" y="24" width="32" height="5" rx="2.5" fill="#f5d0fe" opacity="0.7" />
+            </g>
           </g>
         );
 
       case "ult_invierno":
         return (
-          <g stroke="#67e8f9" strokeWidth="5" strokeLinecap="round">
-            <line x1="50" y1="14" x2="50" y2="86" />
-            <line x1="18" y1="32" x2="82" y2="68" />
-            <line x1="82" y1="32" x2="18" y2="68" />
-            <circle cx="50" cy="50" r="10" fill="#e0f2fe" stroke={ink} strokeWidth="2.5" />
+          <g>
+            {/* Copo de nieve cristalino detallado */}
+            <circle cx="50" cy="50" r="36" fill="#38bdf8" opacity="0.18" />
+            <g stroke="#bae6fd" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round">
+              {[0, 60, 120, 180, 240, 300].map((deg) => (
+                <g key={deg} transform={`rotate(${deg} 50 50)`}>
+                  <line x1="50" y1="50" x2="50" y2="12" />
+                  <polyline points="42,24 50,18 58,24" fill="none" />
+                  <polyline points="44,35 50,30 56,35" fill="none" />
+                </g>
+              ))}
+            </g>
+            <polygon
+              points="50,38 60,44 60,56 50,62 40,56 40,44"
+              fill="#e0f2fe"
+              stroke="#0284c7"
+              strokeWidth="2.6"
+            />
+            <circle cx="50" cy="50" r="4" fill="#38bdf8" />
           </g>
         );
 
       case "ult_infinito":
         return (
           <g>
-            <polygon points="50,12 84,31 84,69 50,88 16,69 16,31" fill="#f59e0b" opacity="0.25" stroke="#fbbf24" strokeWidth="4.5" strokeLinejoin="round" />
-            <path d="M30 50 C30 38 44 38 50 50 C56 62 70 62 70 50 C70 38 56 38 50 50 C44 62 30 62 30 50 Z" fill="none" stroke="#fef08a" strokeWidth="5" />
+            {/* Símbolo de Infinito limpio sin hexágono */}
+            <circle cx="50" cy="50" r="34" fill="#f59e0b" opacity="0.18" />
+            <path
+              d="M24 50 C24 34 40 34 50 50 C60 66 76 66 76 50 C76 34 60 34 50 50 C40 66 24 66 24 50 Z"
+              fill="none"
+              stroke="#0b0916"
+              strokeWidth="12"
+              strokeLinecap="round"
+            />
+            <path
+              d="M24 50 C24 34 40 34 50 50 C60 66 76 66 76 50 C76 34 60 34 50 50 C40 66 24 66 24 50 Z"
+              fill="none"
+              stroke="#fbbf24"
+              strokeWidth="7.5"
+              strokeLinecap="round"
+            />
+            <path
+              d="M24 50 C24 34 40 34 50 50 C60 66 76 66 76 50 C76 34 60 34 50 50 C40 66 24 66 24 50 Z"
+              fill="none"
+              stroke="#fef08a"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            />
           </g>
         );
 

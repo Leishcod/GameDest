@@ -23,6 +23,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { BoardUnitCard } from "./CardView";
+import { DrawAnimBatch, DrawOverlay } from "./DrawOverlay";
 import { EnvironmentBackdrop } from "./EnvironmentBackdrop";
 import {
   ActiveTrickVfx,
@@ -52,6 +53,7 @@ interface BoardProps {
   validTargets: ValidTargetsInfo | null;
   combatAnim: CombatAnimState | null;
   pendingMove: PendingMoveState | null;
+  pendingJuicioTarget?: boolean;
   dyingUnits: Record<string, DyingUnitGhost>;
   bouncedUnits: Record<string, BoardUnit>;
   deployingUnits: Record<string, boolean>;
@@ -59,8 +61,10 @@ interface BoardProps {
   bonusAttackSlots: Record<string, "up" | "down">;
   damagePopups: Record<string, number>;
   activeVfx: ActiveTrickVfx[];
+  drawBatch: DrawAnimBatch | null;
   onDropPlay: (instanceId: string, target?: PlayTarget) => void;
   onSelectMoveDestination: (destLane: LaneIndex) => void;
+  onSelectJuicioTarget?: (lane: LaneIndex) => void;
   onInspectUnit: (
     unit: BoardUnit,
     effectiveAttack: number,
@@ -132,6 +136,7 @@ export function Board({
   validTargets,
   combatAnim,
   pendingMove,
+  pendingJuicioTarget = false,
   dyingUnits,
   bouncedUnits,
   deployingUnits,
@@ -139,8 +144,10 @@ export function Board({
   bonusAttackSlots,
   damagePopups,
   activeVfx,
+  drawBatch,
   onDropPlay,
   onSelectMoveDestination,
+  onSelectJuicioTarget,
   onInspectUnit,
 }: BoardProps) {
   const isGlobalTrickActive = Boolean(
@@ -220,12 +227,15 @@ export function Board({
     >
       <div className="cosmic-grid opacity-45" aria-hidden="true" />
 
-      {/* VFX globales centrados en medio del mapa (ej. Sobrecarga 🔄) */}
+      {/* VFX globales centrados en medio del mapa (ej. Sobrecarga 🔄 y Ultimates) */}
       {activeVfx
         .filter((v) => v.lane === undefined)
         .map((v) => (
           <CenterBoardTrickVfx key={v.id} cardId={v.cardId} />
         ))}
+
+      {/* Animación de robo de cartas (giro 360° + desplazamiento a mano) */}
+      {drawBatch && <DrawOverlay batch={drawBatch} />}
 
       {isGlobalTrickActive && (
         <div className="pointer-events-none absolute inset-x-0 top-2.5 z-20 flex justify-center">
@@ -295,24 +305,24 @@ export function Board({
               {activeEnv && <EnvironmentBackdrop cardId={activeEnv.cardId} />}
 
               {/* Encabezado limpio con dueño del entorno */}
-              <div className="relative z-10 mb-2 flex items-center justify-between gap-1 px-0.5 text-[11px]">
+              <div className="relative z-10 mb-2 flex items-center justify-between gap-1 px-0.5 text-xs">
                 {isVolcano ? (
                   <>
                     <span className="inline-flex items-center gap-1 font-display font-extrabold text-orange-200">
-                      <Flame className="h-3.5 w-3.5 text-orange-400" />
+                      <Flame className="h-4 w-4 text-orange-400" />
                       Volcán
                     </span>
-                    <span className="text-[10px] font-semibold text-orange-300/90">
+                    <span className="text-[11px] font-bold text-orange-300/95">
                       +1/-1
                     </span>
                   </>
                 ) : isLake ? (
                   <>
                     <span className="inline-flex items-center gap-1 font-display font-extrabold text-cyan-200">
-                      <Droplets className="h-3.5 w-3.5 text-cyan-400" />
+                      <Droplets className="h-4 w-4 text-cyan-400" />
                       Lago
                     </span>
-                    <span className="text-[10px] font-semibold text-cyan-300/90">
+                    <span className="text-[11px] font-bold text-cyan-300/95">
                       +2 HP (×3)
                     </span>
                   </>
@@ -322,13 +332,13 @@ export function Board({
                       className={`inline-flex items-center gap-1 truncate font-display font-extrabold ${ENV_LANE_STYLE[activeEnv.accentColor].title}`}
                       title={`${activeEnv.name} (${activeEnv.scope === "NEUTRAL" ? "Neutro" : activeEnv.placedBy === "human" ? "Tuyo" : "IA"})`}
                     >
-                      <Layers className="h-3 w-3 shrink-0" />
+                      <Layers className="h-3.5 w-3.5 shrink-0" />
                       <span className="truncate">{activeEnv.name}</span>
                     </span>
-                    <span className="flex shrink-0 items-center gap-1 text-[10px] font-bold">
+                    <span className="flex shrink-0 items-center gap-1 text-[11px] font-bold">
                       {activeEnv.scope === "ALLY" && (
                         <span
-                          className={`rounded px-1 py-0.2 ${
+                          className={`rounded px-1.5 py-0.5 ${
                             activeEnv.placedBy === "human"
                               ? "bg-cyan-500/20 text-cyan-200"
                               : "bg-rose-500/20 text-rose-200"
@@ -345,7 +355,7 @@ export function Board({
                     </span>
                   </>
                 ) : (
-                  <span className="mx-auto font-display text-[11px] font-semibold text-slate-500">
+                  <span className="mx-auto font-display text-xs font-bold text-slate-400">
                     {envDropTarget ? "Colocar entorno" : lane + 1}
                   </span>
                 )}
@@ -355,10 +365,17 @@ export function Board({
               <div
                 onDragOver={(e) => handleDragOver(e, "ai", lane)}
                 onDrop={(e) => handleDrop(e, "ai", lane)}
+                onClick={() => {
+                  if (pendingJuicioTarget && aiUnit && onSelectJuicioTarget) {
+                    onSelectJuicioTarget(lane);
+                  }
+                }}
                 className={`relative z-10 flex min-h-[148px] flex-1 items-center justify-center gap-1 rounded-xl p-1 transition-[border-color,background-color] duration-150 ${
-                  aiSlotValid && !isGlobalTrickActive
-                    ? "border border-dashed border-rose-400 bg-rose-500/20"
-                    : "bg-[#07070e]/20"
+                  pendingJuicioTarget && aiUnit
+                    ? "cursor-pointer border-2 border-dashed border-[#c084fc] bg-[#6c5ce7]/25 shadow-[inset_0_0_24px_rgba(192,132,252,0.35)]"
+                    : aiSlotValid && !isGlobalTrickActive
+                      ? "border border-dashed border-rose-400 bg-rose-500/20"
+                      : "bg-[#07070e]/20"
                 }`}
               >
                 {activeVfx
@@ -374,7 +391,10 @@ export function Board({
                       unit={aiUnit}
                       effectiveAttack={getEffectiveAttack(state, aiUnit)}
                       effectiveHealth={getEffectiveHealth(state, aiUnit)}
-                      isTargeted={aiSlotValid && !isGlobalTrickActive}
+                      isTargeted={
+                        (aiSlotValid && !isGlobalTrickActive) ||
+                        pendingJuicioTarget
+                      }
                       isCombatActive={isCombatLane}
                       isDeploying={Boolean(deployingUnits[aiUnit.instanceId])}
                       isDashIn={Boolean(dashedUnits[aiUnit.instanceId])}
@@ -383,13 +403,17 @@ export function Board({
                         (isAnimLane && combatAnim?.aiAttacking ? "down" : null)
                       }
                       damagePopup={damagePopups[`ai_${lane}`] ?? null}
-                      onInspect={() =>
-                        onInspectUnit(
-                          aiUnit,
-                          getEffectiveAttack(state, aiUnit),
-                          getEffectiveHealth(state, aiUnit)
-                        )
-                      }
+                      onInspect={() => {
+                        if (pendingJuicioTarget && onSelectJuicioTarget) {
+                          onSelectJuicioTarget(lane);
+                        } else {
+                          onInspectUnit(
+                            aiUnit,
+                            getEffectiveAttack(state, aiUnit),
+                            getEffectiveHealth(state, aiUnit)
+                          );
+                        }
+                      }}
                     />
                     {isLake && <LakeCounter count={aiUnit.lakeHealCount} />}
                   </>

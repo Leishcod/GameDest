@@ -8,8 +8,13 @@ import {
   CardDefinition,
   CardInstance,
 } from "@/game/types";
-import { Heart, Shield, Snowflake, Swords, Zap } from "lucide-react";
+import { Shield, Snowflake } from "lucide-react";
 import { CharacterSprite, SpriteAnimState } from "./CharacterSprite";
+import {
+  AttackDiamondBadge,
+  EnergySquareBadge,
+  HealthHeartBadge,
+} from "./StatBadges";
 import { TrickArtwork } from "./TrickArtwork";
 
 const PROJECTILE_COLOR: Record<CardAccent, string> = {
@@ -114,17 +119,14 @@ export function HandCard({
     >
       {isSpecial && <div className="holo-sheen" aria-hidden="true" />}
 
-      {/* Coste arriba a la derecha */}
+      {/* Coste en cuadro amarillo arriba a la derecha */}
       <div className="relative z-10 flex justify-end">
-        <span className="inline-flex items-center gap-0.5 rounded-lg bg-[#07070e]/90 px-1.5 py-0.5 font-display text-xs font-extrabold text-amber-300 ring-1 ring-amber-400/45 shadow">
-          <Zap className="h-3 w-3 fill-amber-400/50" />
-          {cost}
-        </span>
+        <EnergySquareBadge value={cost} />
       </div>
 
-      {/* Centro: Sprite original para Personajes o Dibujo original para Trucos */}
+      {/* Centro: Sprite original (Personajes) o Dibujo original (Trucos, SIN nombre) */}
       <div
-        className={`relative z-10 my-0.5 flex flex-1 flex-col items-center justify-center rounded-xl bg-gradient-to-b px-1 text-center ${style.radial}`}
+        className={`relative z-10 my-0.5 flex flex-1 items-center justify-center rounded-xl bg-gradient-to-b px-1 ${style.radial}`}
       >
         {def.type === "PERSONAJE" ? (
           <CharacterSprite
@@ -132,54 +134,31 @@ export function HandCard({
             className="h-[88px] w-[88px] drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)] transition-transform duration-200 group-hover:scale-105"
           />
         ) : (
-          <>
-            <TrickArtwork
-              cardId={def.id}
-              className="h-[68px] w-[68px] drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)] transition-transform duration-200 group-hover:scale-105"
-            />
-            <span className="mt-0.5 line-clamp-1 font-display text-[10px] font-bold leading-none text-slate-100">
-              {def.name}
-            </span>
-          </>
+          <TrickArtwork
+            cardId={def.id}
+            className="h-[80px] w-[80px] drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)] transition-transform duration-200 group-hover:scale-105"
+          />
         )}
       </div>
 
-      {/* Pie: Daño y Vida (o tipo si es Truco) */}
-      <div className="relative z-10 flex items-center justify-between pt-1">
+      {/* Pie: Rombo verde (Daño) + Corazón rojo (Vida) en Personajes, o solo Subcategoría en Trucos */}
+      <div className="relative z-10 flex items-center justify-between pt-0.5">
         {def.type === "PERSONAJE" ? (
           <>
-            <span
-              className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 font-display text-xs font-extrabold ${
-                instance.bonusAttack
-                  ? "bg-amber-400/25 text-amber-200 ring-1 ring-amber-400/50"
-                  : "bg-amber-500/15 text-amber-300"
-              }`}
-            >
-              <Swords className="h-3 w-3" />
-              {(def.attack ?? 0) + (instance.bonusAttack ?? 0)}
-            </span>
-            <span
-              className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 font-display text-xs font-extrabold ${
-                instance.bonusHealth
-                  ? "bg-emerald-400/25 text-emerald-200 ring-1 ring-emerald-400/50"
-                  : "bg-emerald-500/15 text-emerald-300"
-              }`}
-            >
-              <Heart className="h-3 w-3 fill-emerald-400/35" />
-              {(def.health ?? 0) + (instance.bonusHealth ?? 0)}
-            </span>
+            <AttackDiamondBadge
+              value={(def.attack ?? 0) + (instance.bonusAttack ?? 0)}
+              highlight={instance.bonusAttack ? "buff" : "normal"}
+            />
+            <HealthHeartBadge
+              value={(def.health ?? 0) + (instance.bonusHealth ?? 0)}
+              highlight={instance.bonusHealth ? "buff" : "normal"}
+            />
           </>
         ) : (
           <span
-            className={`w-full text-center font-display text-[10px] font-extrabold uppercase tracking-wider ${style.tag}`}
+            className={`w-full text-center font-display text-[11px] font-extrabold uppercase tracking-wider ${style.tag}`}
           >
-            {def.tier === "ULTIMATE_TRUCO"
-              ? "Ultimate"
-              : def.tier === "APOYO_TRUCO"
-                ? "Apoyo"
-                : def.subcategory === "ENTORNO"
-                  ? "Entorno"
-                  : "Truco"}
+            {def.subcategory ?? "TRUCO"}
           </span>
         )}
       </div>
@@ -364,33 +343,19 @@ export function BoardUnitCard({
         aria-hidden="true"
       />
 
-      {/* Stats flotantes a los pies del personaje (Daño y Vida) */}
+      {/* Stats flotantes a los pies del personaje: Rombo verde (Daño) y Corazón rojo (Vida) */}
       {!isDying && !isBouncing && (
-        <div className="relative z-20 flex w-full items-center justify-between px-1">
-          <span
-            className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 font-display text-xs font-extrabold shadow-md ring-1 ${
-              isAttackReduced
-                ? "bg-slate-900/95 text-slate-400 ring-white/15"
-                : isAttackBuffed
-                  ? "bg-amber-500/90 text-slate-950 ring-amber-200"
-                  : "bg-[#1a1308]/95 text-amber-300 ring-amber-400/55"
-            }`}
-          >
-            <Swords className="h-3 w-3" />
-            {shownAttack}
-          </span>
-          <span
-            className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 font-display text-xs font-extrabold shadow-md ring-1 ${
-              isDamaged
-                ? "bg-rose-950/95 text-rose-300 ring-rose-400/60"
-                : isHealthBuffed
-                  ? "bg-emerald-400/90 text-slate-950 ring-emerald-200"
-                  : "bg-[#071c15]/95 text-emerald-300 ring-emerald-400/55"
-            }`}
-          >
-            <Heart className="h-3 w-3 fill-current/35" />
-            {shownHealth}
-          </span>
+        <div className="relative z-20 flex w-full items-center justify-between px-1.5">
+          <AttackDiamondBadge
+            value={shownAttack}
+            highlight={
+              isAttackReduced ? "debuff" : isAttackBuffed ? "buff" : "normal"
+            }
+          />
+          <HealthHeartBadge
+            value={shownHealth}
+            highlight={isDamaged ? "debuff" : isHealthBuffed ? "buff" : "normal"}
+          />
         </div>
       )}
     </div>
@@ -418,10 +383,10 @@ export function SpecialCardPreview({
     >
       {selected && <div className="holo-sheen" aria-hidden="true" />}
       <div className="relative z-10">
-        <h3 className="font-display text-base font-extrabold text-white">
+        <h3 className="font-display text-lg font-extrabold text-white">
           {card.name}
         </h3>
-        <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+        <p className="mt-1.5 text-sm leading-relaxed text-slate-200">
           {card.description}
         </p>
       </div>
