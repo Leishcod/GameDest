@@ -162,7 +162,7 @@ export type ConjurationChoice =
   | { action: "SAVE_BOTH" };
 
 export interface CombatProgress {
-  volcanoApplied: boolean;
+  laneEnvApplied: boolean;
   nextLane: number;
   activeLane: LaneIndex | null;
   /** En choque de 2 unidades: "FIRST" (ataca quien tuvo 2 fases) → "SECOND" (responde el rival) */
@@ -252,6 +252,14 @@ export type GameAction =
       playerId: PlayerId;
       instanceId: string;
       target?: PlayTarget;
+      /** Si true, invoca el personaje y difiere su onPlayEffect hasta TRIGGER_ON_PLAY */
+      deferOnPlay?: boolean;
+    }
+  | {
+      type: "TRIGGER_ON_PLAY";
+      playerId: PlayerId;
+      lane: LaneIndex;
+      cardId: string;
     }
   | {
       type: "PASS_PHASE";

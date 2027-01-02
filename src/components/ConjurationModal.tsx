@@ -13,6 +13,7 @@ import { TrickArtwork } from "./TrickArtwork";
 
 interface ConjurationModalProps {
   pause: ConjurationPauseState;
+  canCastUltimate?: boolean;
   onResolve: (choice: ConjurationChoice) => void;
 }
 
@@ -20,18 +21,27 @@ function FloatingSpecialCard({
   card,
   badgeLabel,
   highlighted = false,
+  disabled = false,
+  disabledReason,
   onClick,
 }: {
   card: CardDefinition;
   badgeLabel: string;
   highlighted?: boolean;
+  disabled?: boolean;
+  disabledReason?: string;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
+      disabled={disabled}
       onClick={onClick}
-      className="group flex w-full cursor-pointer flex-col items-center gap-2 text-center transition-transform duration-200 hover:-translate-y-2 active:scale-[0.97] sm:gap-2.5"
+      className={`group flex w-full flex-col items-center gap-2 text-center transition-transform duration-200 sm:gap-2.5 ${
+        disabled
+          ? "cursor-not-allowed opacity-45 saturate-50"
+          : "cursor-pointer hover:-translate-y-2 active:scale-[0.97]"
+      }`}
     >
       {/* Carta visual directa (presionar la carta la lanza al instante) */}
       <div
@@ -69,12 +79,21 @@ function FloatingSpecialCard({
         <p className="mt-0.5 text-[10px] leading-snug text-slate-300 sm:text-xs">
           <FormattedDescription text={card.description} />
         </p>
+        {disabled && disabledReason && (
+          <p className="mt-1 font-display text-[9px] font-bold text-rose-300 sm:text-[11px]">
+            {disabledReason}
+          </p>
+        )}
       </div>
     </button>
   );
 }
 
-export function ConjurationModal({ pause, onResolve }: ConjurationModalProps) {
+export function ConjurationModal({
+  pause,
+  canCastUltimate = true,
+  onResolve,
+}: ConjurationModalProps) {
   const ultimateDef = getCardDefinition(pause.ultimateCardId);
   const supportDef = getCardDefinition(pause.supportCardId);
 
@@ -86,6 +105,8 @@ export function ConjurationModal({ pause, onResolve }: ConjurationModalProps) {
           card={ultimateDef}
           badgeLabel="ULTIMATE"
           highlighted
+          disabled={!canCastUltimate}
+          disabledReason="Sin enemigos en tablero"
           onClick={() => onResolve({ action: "CAST_ULTIMATE" })}
         />
         <FloatingSpecialCard

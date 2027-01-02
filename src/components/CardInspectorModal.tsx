@@ -68,22 +68,18 @@ export function CardInspectorModal({
     target.kind === "HAND" ? getCardCost(target.instance) : def.cost;
 
   const isUnit = def.type === "PERSONAJE";
+  // Al inspeccionar una unidad en el tablero, muestra siempre sus stats BASE (estilo PvZ Heroes)
   const attack =
-    target.kind === "UNIT"
-      ? target.effectiveAttack
-      : target.kind === "HAND"
-        ? (def.attack ?? 0) + (target.instance.bonusAttack ?? 0)
-        : (def.attack ?? 0);
+    target.kind === "HAND"
+      ? (def.attack ?? 0) + (target.instance.bonusAttack ?? 0)
+      : (def.attack ?? 0);
   const health =
-    target.kind === "UNIT"
-      ? target.effectiveHealth
-      : target.kind === "HAND"
-        ? (def.health ?? 0) + (target.instance.bonusHealth ?? 0)
-        : (def.health ?? 0);
+    target.kind === "HAND"
+      ? (def.health ?? 0) + (target.instance.bonusHealth ?? 0)
+      : (def.health ?? 0);
 
-  const protection =
-    target.kind === "UNIT" ? target.unit.protection : (def.protection ?? 0);
-  const focus = target.kind === "UNIT" ? target.unit.focus : (def.focus ?? 0);
+  const protection = def.protection ?? 0;
+  const focus = def.focus ?? 0;
   const frozen = target.kind === "UNIT" ? target.unit.frozen : false;
   const immune = target.kind === "UNIT" ? target.unit.immuneThisTurn : false;
   const lakeCount =

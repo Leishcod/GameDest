@@ -4,6 +4,8 @@ interface EnvironmentBackdropProps {
   cardId: string;
   /** Variante de carril (1, 2 o 3) para alternar tonos y flores en el pasto neutro */
   laneVariant?: number;
+  /** Activa el temblor sísmico contenido dentro de la línea (Grieta Sísmica) */
+  isShaking?: boolean;
 }
 
 /**
@@ -13,6 +15,7 @@ interface EnvironmentBackdropProps {
 export function EnvironmentBackdrop({
   cardId,
   laneVariant = 1,
+  isShaking = false,
 }: EnvironmentBackdropProps) {
   switch (cardId) {
     case "neutral_grass": {
@@ -226,83 +229,113 @@ export function EnvironmentBackdrop({
           className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl"
           aria-hidden="true"
         >
-          {/* Terreno marrón opaco que aparece mientras se expanden las grietas */}
-          <div className="animate-crack-ground absolute inset-0 bg-[#4a3525]/88" />
-          <svg
-            viewBox="0 0 160 340"
-            preserveAspectRatio="none"
-            className="relative h-full w-full"
-          >
-            <g className="animate-crack-ground">
-              <rect width="160" height="340" fill="#523b2a" opacity="0.72" />
-              <ellipse cx="40" cy="70" rx="34" ry="20" fill="#3d2a1d" opacity="0.45" />
-              <ellipse cx="122" cy="240" rx="38" ry="26" fill="#3d2a1d" opacity="0.45" />
-            </g>
-            {/* 1º: Grieta vertical central con brillo naranja */}
-            <path
-              d="M80 0 L68 48 L90 94 L60 148 L96 196 L70 256 L84 340"
-              fill="none"
-              stroke="#1f140d"
-              strokeWidth="7"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="animate-crack-main"
-            />
-            <path
-              d="M80 0 L68 48 L90 94 L60 148 L96 196 L70 256 L84 340"
-              fill="none"
-              stroke="#f97316"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              opacity="0.85"
-              className="animate-crack-main"
-            />
-            {/* 2º: Ramificaciones de grietas extendiéndose desde la grieta central */}
-            <g className="animate-crack-branches">
+          {/* Contenedor interno sísmico: se sacude dentro de la card sin salirse del borde */}
+          <div className={`absolute -inset-1 ${isShaking ? "animate-quake-shake" : ""}`}>
+            {/* Terreno marrón tierra opaca */}
+            <div className="animate-crack-ground absolute inset-0 bg-[#4e3b2b]/92" />
+            <svg
+              viewBox="0 0 160 340"
+              preserveAspectRatio="none"
+              className="relative h-full w-full"
+            >
+              <g className="animate-crack-ground">
+                <rect width="160" height="340" fill="#574130" opacity="0.72" />
+                <ellipse cx="38" cy="70" rx="34" ry="20" fill="#3e2d20" opacity="0.5" />
+                <ellipse cx="122" cy="242" rx="38" ry="26" fill="#3e2d20" opacity="0.5" />
+                {/* Piedras y rocas fracturadas esparcidas por el terreno */}
+                <polygon points="24,34 36,28 42,38 30,44" fill="#78716c" opacity="0.85" />
+                <polygon points="26,34 35,30 38,36 30,40" fill="#a8a29e" opacity="0.55" />
+                <polygon points="118,52 132,46 138,58 124,62" fill="#57534e" opacity="0.9" />
+                <polygon points="120,52 130,48 134,54 124,57" fill="#78716c" opacity="0.6" />
+                <polygon points="112,134 124,126 132,138 118,144" fill="#78716c" opacity="0.8" />
+                <polygon points="22,214 36,206 44,218 28,224" fill="#57534e" opacity="0.88" />
+                <polygon points="24,214 34,209 39,215 29,219" fill="#a8a29e" opacity="0.5" />
+                <polygon points="114,284 128,278 136,292 120,296" fill="#78716c" opacity="0.85" />
+                <polygon points="36,306 46,300 52,310 40,314" fill="#57534e" opacity="0.85" />
+                {/* Piedritas pequeñas cerca de las grietas */}
+                <circle cx="58" cy="84" r="3" fill="#78716c" opacity="0.8" />
+                <circle cx="104" cy="182" r="3.4" fill="#57534e" opacity="0.85" />
+                <circle cx="54" cy="240" r="2.8" fill="#a8a29e" opacity="0.7" />
+                <circle cx="96" cy="296" r="3.2" fill="#78716c" opacity="0.8" />
+              </g>
+              {/* 1º: Grieta vertical central profunda (negra, sin magma) */}
               <path
-                d="M68 48 L22 72 M90 94 L140 112 M60 148 L14 176 M96 196 L144 222 M70 256 L20 288 M86 168 L134 156"
+                d="M80 0 L68 48 L90 94 L60 148 L96 196 L70 256 L84 340"
                 fill="none"
-                stroke="#1f140d"
-                strokeWidth="4"
+                stroke="#291d14"
+                strokeWidth="10"
                 strokeLinecap="round"
+                strokeLinejoin="round"
+                opacity="0.55"
+                className="animate-crack-main"
               />
               <path
-                d="M68 48 L22 72 M90 94 L140 112 M60 148 L14 176 M96 196 L144 222 M70 256 L20 288 M86 168 L134 156"
+                d="M80 0 L68 48 L90 94 L60 148 L96 196 L70 256 L84 340"
                 fill="none"
-                stroke="#ea580c"
-                strokeWidth="1.2"
+                stroke="#0c0a09"
+                strokeWidth="5.5"
                 strokeLinecap="round"
-                opacity="0.7"
+                strokeLinejoin="round"
+                className="animate-crack-main"
               />
-            </g>
-          </svg>
+              {/* 2º: Ramificaciones de grietas negras extendiéndose por la tierra */}
+              <g className="animate-crack-branches">
+                <path
+                  d="M68 48 L22 72 M42 62 L30 82 M90 94 L140 112 M116 103 L128 92 M60 148 L14 176 M36 162 L24 152 M96 196 L144 222 M122 210 L132 232 M70 256 L20 288 M44 272 L34 294 M86 168 L134 156"
+                  fill="none"
+                  stroke="#0c0a09"
+                  strokeWidth="3.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M68 48 L22 72 M90 94 L140 112 M60 148 L14 176 M96 196 L144 222 M70 256 L20 288"
+                  fill="none"
+                  stroke="#292524"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  opacity="0.8"
+                />
+              </g>
+            </svg>
+          </div>
         </div>
       );
 
     case "env_niebla":
       return (
         <div
-          className="animate-env-fog-in pointer-events-none absolute inset-0 overflow-hidden rounded-xl bg-[#475569]/55"
+          className="animate-env-fog-in pointer-events-none absolute inset-0 overflow-hidden rounded-xl bg-[#334155]/75"
           aria-hidden="true"
         >
-          <div className="animate-fog-drift absolute -left-8 top-4 h-28 w-52 rounded-full bg-[#94a3b8]/55 blur-xl" />
-          <div
-            style={{ animationDelay: "1.2s" }}
-            className="animate-fog-drift absolute -right-8 top-24 h-32 w-56 rounded-full bg-[#cbd5e1]/45 blur-2xl"
-          />
-          <div
-            style={{ animationDelay: "0.5s" }}
-            className="animate-fog-drift absolute -left-6 top-1/2 h-32 w-56 -translate-y-1/2 rounded-full bg-[#94a3b8]/50 blur-2xl"
-          />
-          <div
-            style={{ animationDelay: "0.8s" }}
-            className="animate-fog-drift absolute -left-6 bottom-18 h-28 w-52 rounded-full bg-[#64748b]/55 blur-xl"
-          />
-          <div
-            style={{ animationDelay: "1.9s" }}
-            className="animate-fog-drift absolute -right-6 bottom-2 h-28 w-52 rounded-full bg-[#cbd5e1]/45 blur-xl"
-          />
+          {/* Capas de niebla definidas y visibles (menos difuminación, estilo estático y pasivo) */}
+          <svg
+            viewBox="0 0 160 340"
+            preserveAspectRatio="none"
+            className="h-full w-full"
+          >
+            <g opacity="0.65">
+              <ellipse cx="42" cy="44" rx="58" ry="26" fill="#64748b" />
+              <ellipse cx="122" cy="64" rx="54" ry="24" fill="#94a3b8" />
+              <ellipse cx="76" cy="116" rx="68" ry="28" fill="#cbd5e1" opacity="0.55" />
+              <ellipse cx="32" cy="176" rx="56" ry="26" fill="#94a3b8" />
+              <ellipse cx="126" cy="202" rx="62" ry="28" fill="#64748b" />
+              <ellipse cx="82" cy="258" rx="68" ry="28" fill="#cbd5e1" opacity="0.55" />
+              <ellipse cx="40" cy="308" rx="58" ry="24" fill="#94a3b8" />
+              <ellipse cx="124" cy="316" rx="52" ry="22" fill="#64748b" />
+            </g>
+            {/* Bancos de neblina horizontales nítidos */}
+            <path
+              d="M-10 86 Q40 72 86 86 T170 82 L170 106 Q120 116 74 104 T-10 108 Z"
+              fill="#e2e8f0"
+              opacity="0.34"
+            />
+            <path
+              d="M-10 226 Q48 212 94 226 T170 220 L170 246 Q118 256 70 244 T-10 248 Z"
+              fill="#e2e8f0"
+              opacity="0.34"
+            />
+          </svg>
         </div>
       );
 

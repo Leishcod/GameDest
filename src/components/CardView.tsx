@@ -244,12 +244,15 @@ export function BoardUnitCard({
   conjureStage = null,
   onInspect,
 }: BoardUnitCardProps) {
+  const baseDef = getCardDefinition(unit.cardId);
+  const baseAttack = baseDef.attack ?? unit.attack;
+  const baseHealth = baseDef.health ?? unit.maxHealth;
   const shownAttack = effectiveAttack ?? unit.attack;
   const shownHealth = effectiveHealth ?? unit.health;
-  const isAttackReduced = shownAttack < unit.attack;
-  const isAttackBuffed = shownAttack > unit.attack;
-  const isDamaged = shownHealth < unit.maxHealth;
-  const isHealthBuffed = shownHealth > unit.health;
+  const isAttackReduced = shownAttack < baseAttack;
+  const isAttackBuffed = shownAttack > baseAttack;
+  const isDamaged = shownHealth < baseHealth;
+  const isHealthBuffed = shownHealth > baseHealth;
 
   const isFloater = FLOATING_UNITS.has(unit.cardId);
   const usesStraightJump =
@@ -443,17 +446,19 @@ export function BoardUnitCard({
         aria-hidden="true"
       />
 
-      {/* Stats flotantes a los pies del personaje: juntas como en PvZ Heroes en móvil */}
+      {/* Stats flotantes a los pies del personaje: un poco más grandes con color buff/nerf estilo PvZ Heroes */}
       {!isDying && !isBouncing && (
-        <div className="relative z-20 flex w-full items-center justify-center gap-0.5 sm:justify-between sm:px-1.5">
+        <div className="relative z-20 flex w-full items-center justify-center gap-1 sm:justify-between sm:px-1.5">
           <AttackDiamondBadge
             value={shownAttack}
+            size="board"
             highlight={
               isAttackReduced ? "debuff" : isAttackBuffed ? "buff" : "normal"
             }
           />
           <HealthHeartBadge
             value={Math.max(0, shownHealth)}
+            size="board"
             highlight={isDamaged ? "debuff" : isHealthBuffed ? "buff" : "normal"}
           />
         </div>

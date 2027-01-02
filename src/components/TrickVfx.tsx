@@ -136,7 +136,7 @@ export function SlotTrickVfx({ cardId }: { cardId: string }) {
     case "pulso":
       return (
         <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
-          <div className="animate-green-pulse absolute h-24 w-24 rounded-full bg-emerald-400/50 ring-4 ring-emerald-300 shadow-[0_0_32px_#34d399]" />
+          <div className="animate-green-pulse absolute h-24 w-24 rounded-full bg-[radial-gradient(circle,rgba(110,231,183,0.92)_0%,rgba(16,185,129,0.55)_45%,rgba(16,185,129,0)_75%)] blur-[2px]" />
           <div className="animate-vfx-pop relative h-16 w-16 drop-shadow-[0_0_16px_#34d399]">
             <TrickArtwork cardId="pulso" className="h-full w-full" />
           </div>
@@ -146,8 +146,8 @@ export function SlotTrickVfx({ cardId }: { cardId: string }) {
     case "descarga":
       return (
         <div className="pointer-events-none absolute -top-10 inset-x-0 bottom-0 z-40 flex items-center justify-center">
-          {/* Pulso amarillo del mismo color al llegar el rayo a su punto bajo */}
-          <div className="animate-descarga-pulse absolute bottom-3 h-24 w-24 rounded-full bg-yellow-400/50 ring-4 ring-yellow-300 shadow-[0_0_34px_#fde047]" />
+          {/* Resplandor amarillo difuminado al llegar el rayo */}
+          <div className="animate-descarga-pulse absolute bottom-2 h-28 w-28 rounded-full bg-[radial-gradient(circle,rgba(254,240,138,0.95)_0%,rgba(250,204,21,0.58)_45%,rgba(250,204,21,0)_75%)] blur-[3px]" />
           {/* Rayo dibujándose de arriba hacia abajo */}
           <svg
             viewBox="0 0 80 140"
@@ -156,8 +156,11 @@ export function SlotTrickVfx({ cardId }: { cardId: string }) {
             <polygon
               points="46,0 16,66 38,66 24,140 66,54 42,54"
               fill="#fde047"
-              stroke="#f59e0b"
-              strokeWidth="3"
+            />
+            <polygon
+              points="45,10 24,62 40,62 30,124 58,56 42,56"
+              fill="#fef9c3"
+              opacity="0.8"
             />
           </svg>
         </div>
@@ -166,8 +169,8 @@ export function SlotTrickVfx({ cardId }: { cardId: string }) {
     case "meteoro":
       return (
         <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center overflow-visible">
-          {/* Una sola onda expansiva naranja-roja que nace donde cae el meteoro y se agranda hacia los costados */}
-          <div className="animate-meteor-splash absolute h-28 w-28 rounded-full bg-orange-500/45 ring-4 ring-red-500 shadow-[0_0_48px_#f97316]" />
+          {/* Onda expansiva difuminada naranja-roja */}
+          <div className="animate-meteor-splash absolute h-32 w-32 rounded-full bg-[radial-gradient(circle,rgba(254,215,170,0.9)_0%,rgba(249,115,22,0.68)_42%,rgba(220,38,38,0.35)_64%,rgba(220,38,38,0)_80%)] blur-[3px]" />
           {/* Un solo meteoro envuelto en llamas cayendo exactamente en el objetivo */}
           <div className="animate-meteor-fall relative h-28 w-28 drop-shadow-[0_0_22px_#f97316]">
             <TrickArtwork cardId="meteoro" className="h-full w-full" />
@@ -213,25 +216,19 @@ export function SlotTrickVfx({ cardId }: { cardId: string }) {
     case "mordida":
       return (
         <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
-          <div className="animate-descarga-pulse absolute h-20 w-20 rounded-full bg-slate-200/50 ring-4 ring-slate-300 shadow-[0_0_28px_#e2e8f0]" />
+          <div className="animate-descarga-pulse absolute h-24 w-24 rounded-full bg-[radial-gradient(circle,rgba(248,250,252,0.85)_0%,rgba(148,163,184,0.48)_48%,rgba(148,163,184,0)_76%)] blur-[3px]" />
           <svg viewBox="0 0 100 100" className="relative h-28 w-28 drop-shadow-[0_0_16px_rgba(226,232,240,0.85)]">
             <g className="animate-jaw-top">
               <path
                 d="M14 58 L58 18 L72 34 L63 40 L58 34 L50 45 L44 39 L38 50 L31 44 L25 55 Z"
                 fill="#cbd5e1"
-                stroke="#0b0916"
-                strokeWidth="3.2"
-                strokeLinejoin="round"
               />
-              <path d="M22 52 L57 22 L62 28 L30 50 Z" fill="#f8fafc" opacity="0.7" />
+              <path d="M22 52 L57 22 L62 28 L30 50 Z" fill="#f8fafc" opacity="0.75" />
             </g>
             <g className="animate-jaw-bottom">
               <path
                 d="M14 60 L28 56 L36 48 L43 57 L52 47 L60 56 L69 44 L76 52 L88 76 Z"
                 fill="#94a3b8"
-                stroke="#0b0916"
-                strokeWidth="3.2"
-                strokeLinejoin="round"
               />
             </g>
           </svg>
@@ -241,8 +238,8 @@ export function SlotTrickVfx({ cardId }: { cardId: string }) {
     case "cohete_fantastico":
       return (
         <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
-          {/* Explosión naranja-roja al impactar el cohete */}
-          <div className="animate-descarga-pulse absolute h-28 w-28 rounded-full bg-orange-500/60 ring-4 ring-yellow-300 shadow-[0_0_44px_#f97316]" />
+          {/* Explosión difuminada naranja-roja al impactar el cohete */}
+          <div className="animate-descarga-pulse absolute h-32 w-32 rounded-full bg-[radial-gradient(circle,rgba(254,240,138,0.95)_0%,rgba(249,115,22,0.72)_45%,rgba(220,38,38,0)_78%)] blur-[3px]" />
           <div className="animate-rocket-strike relative h-28 w-28 drop-shadow-[0_0_18px_#f97316]">
             <TrickArtwork cardId="cohete_fantastico" className="h-full w-full" />
           </div>
@@ -252,8 +249,8 @@ export function SlotTrickVfx({ cardId }: { cardId: string }) {
     case "ult_juicio":
       return (
         <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
-          {/* Onda dorada al clavar el martillo */}
-          <div className="animate-descarga-pulse absolute h-24 w-24 rounded-full bg-amber-400/50 ring-4 ring-yellow-300 shadow-[0_0_38px_#fbbf24]" />
+          {/* Resplandor dorado difuminado al clavar el martillo */}
+          <div className="animate-descarga-pulse absolute h-28 w-28 rounded-full bg-[radial-gradient(circle,rgba(254,249,195,0.95)_0%,rgba(251,191,36,0.65)_48%,rgba(245,158,11,0)_78%)] blur-[3px]" />
           <div className="animate-gavel-slam relative h-28 w-28">
             <TrickArtwork
               cardId="ult_juicio"
@@ -266,24 +263,64 @@ export function SlotTrickVfx({ cardId }: { cardId: string }) {
     case "medic_orb_pulse":
       return (
         <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
-          <div className="animate-green-pulse h-20 w-20 rounded-full bg-emerald-400/45 ring-4 ring-emerald-300 shadow-[0_0_32px_#34d399]" />
+          <div className="animate-green-pulse h-24 w-24 rounded-full bg-[radial-gradient(circle,rgba(167,243,208,0.9)_0%,rgba(52,211,153,0.52)_46%,rgba(16,185,129,0)_76%)] blur-[2px]" />
         </div>
       );
 
     case "heal_wave":
       return (
         <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
-          <div className="animate-green-pulse h-24 w-24 rounded-full bg-emerald-400/45 ring-4 ring-emerald-300 shadow-[0_0_32px_#34d399]" />
+          <div className="animate-green-pulse h-28 w-28 rounded-full bg-[radial-gradient(circle,rgba(167,243,208,0.9)_0%,rgba(52,211,153,0.55)_46%,rgba(16,185,129,0)_76%)] blur-[2px]" />
         </div>
       );
 
     case "bastion_pulse":
       return (
         <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
-          <div className="animate-green-pulse h-24 w-24 rounded-full bg-emerald-400/50 ring-4 ring-emerald-300 shadow-[0_0_36px_#34d399]" />
+          <div className="animate-green-pulse h-28 w-28 rounded-full bg-[radial-gradient(circle,rgba(167,243,208,0.95)_0%,rgba(16,185,129,0.58)_46%,rgba(16,185,129,0)_76%)] blur-[2px]" />
           <span className="animate-bastion-plus absolute -top-1 font-display text-lg font-black text-emerald-300 drop-shadow-[0_2px_10px_rgba(52,211,153,0.95)]">
             +1
           </span>
+        </div>
+      );
+
+    case "env_volcan_hit":
+      return (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center pb-1">
+          <div className="animate-env-foot-glow h-14 w-24 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(254,215,170,0.95)_0%,rgba(249,115,22,0.78)_42%,rgba(220,38,38,0)_76%)] blur-[3px]" />
+        </div>
+      );
+
+    case "env_lake_heal":
+      return (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center pb-1">
+          <div className="animate-env-foot-glow h-14 w-24 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(207,250,254,0.95)_0%,rgba(56,189,248,0.75)_44%,rgba(6,182,212,0)_76%)] blur-[3px]" />
+        </div>
+      );
+
+    case "env_espinas_hit":
+      return (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-40 flex h-24 items-end justify-center overflow-hidden">
+          <svg
+            viewBox="0 0 120 72"
+            className="animate-thorn-spikes-rise h-20 w-full max-w-[116px] drop-shadow-[0_0_12px_rgba(225,29,72,0.7)]"
+          >
+            {/* 5 puntas/espinas afiladas rojas surgiendo desde abajo */}
+            <polygon points="4,72 16,14 28,72" fill="#be123c" />
+            <polygon points="10,72 16,22 22,72" fill="#f43f5e" />
+
+            <polygon points="24,72 38,8 52,72" fill="#e11d48" />
+            <polygon points="31,72 38,16 44,72" fill="#fb7185" opacity="0.85" />
+
+            <polygon points="46,72 60,4 74,72" fill="#be123c" />
+            <polygon points="53,72 60,12 67,72" fill="#f43f5e" />
+
+            <polygon points="68,72 82,9 96,72" fill="#e11d48" />
+            <polygon points="75,72 82,17 88,72" fill="#fb7185" opacity="0.85" />
+
+            <polygon points="90,72 104,15 116,72" fill="#be123c" />
+            <polygon points="97,72 104,23 110,72" fill="#f43f5e" />
+          </svg>
         </div>
       );
 
@@ -371,7 +408,7 @@ export function CenterBoardTrickVfx({ cardId }: { cardId: string }) {
     case "ult_cataclismo":
       return (
         <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center overflow-hidden rounded-2xl">
-          <div className="animate-map-pulse absolute h-40 w-40 rounded-full bg-rose-600/45 ring-8 ring-red-500/80 shadow-[0_0_60px_#ef4444]" />
+          <div className="animate-map-pulse absolute h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(251,113,133,0.85)_0%,rgba(225,29,72,0.55)_48%,rgba(190,18,60,0)_76%)] blur-[4px]" />
           <div className="animate-vfx-pop relative h-28 w-28">
             <TrickArtwork
               cardId="ult_cataclismo"
@@ -384,15 +421,15 @@ export function CenterBoardTrickVfx({ cardId }: { cardId: string }) {
     case "medic_map_heal":
       return (
         <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center overflow-hidden rounded-2xl">
-          <div className="animate-map-pulse absolute h-44 w-44 rounded-full bg-emerald-400/35 ring-8 ring-emerald-300/85 shadow-[0_0_70px_#34d399]" />
+          <div className="animate-map-pulse absolute h-48 w-48 rounded-full bg-[radial-gradient(circle,rgba(167,243,208,0.82)_0%,rgba(52,211,153,0.48)_48%,rgba(16,185,129,0)_76%)] blur-[4px]" />
         </div>
       );
 
     case "ult_protocolo":
       return (
         <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center overflow-hidden rounded-2xl">
-          {/* Pulso verde curativo en todo el mapa */}
-          <div className="animate-map-pulse absolute h-40 w-40 rounded-full bg-emerald-500/40 ring-8 ring-emerald-400/80 shadow-[0_0_60px_#22c55e]" />
+          {/* Resplandor verde difuminado en todo el mapa */}
+          <div className="animate-map-pulse absolute h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(134,239,172,0.82)_0%,rgba(34,197,94,0.48)_48%,rgba(22,163,74,0)_76%)] blur-[4px]" />
           {/* Drones cayendo desde arriba del tablero */}
           <div className="relative flex items-center gap-12">
             <div className="animate-drone-drop h-24 w-24">
@@ -411,8 +448,8 @@ export function CenterBoardTrickVfx({ cardId }: { cardId: string }) {
     case "ult_invierno":
       return (
         <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center overflow-hidden rounded-2xl">
-          {/* Pulso celeste desde el centro */}
-          <div className="animate-map-pulse absolute h-40 w-40 rounded-full bg-sky-400/40 ring-8 ring-cyan-300/80 shadow-[0_0_60px_#38bdf8]" />
+          {/* Resplandor celeste difuminado desde el centro */}
+          <div className="animate-map-pulse absolute h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(186,230,253,0.85)_0%,rgba(56,189,248,0.5)_48%,rgba(14,165,233,0)_76%)] blur-[4px]" />
           {/* Copos de nieve saliendo en todas direcciones */}
           {SNOW_PARTICLES.map((p, i) => (
             <div
@@ -468,7 +505,7 @@ export function CenterBoardTrickVfx({ cardId }: { cardId: string }) {
       ];
       return (
         <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center overflow-hidden rounded-2xl">
-          <div className="animate-map-pulse absolute h-32 w-32 rounded-full bg-amber-400/20 ring-4 ring-yellow-400/50 shadow-[0_0_50px_rgba(250,204,21,0.55)]" />
+          <div className="animate-map-pulse absolute h-36 w-36 rounded-full bg-[radial-gradient(circle,rgba(254,240,138,0.6)_0%,rgba(250,204,21,0.3)_50%,rgba(250,204,21,0)_76%)] blur-[3px]" />
           {bolts.map((b) => (
             <div key={b.key} className={`absolute ${b.offsetClass}`}>
               <svg

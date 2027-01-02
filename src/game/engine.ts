@@ -220,7 +220,7 @@ export function createInitialGameState(options: CreateGameOptions): GameState {
     },
     laneEnvironments: [null, null, null, null, null],
     combat: {
-      volcanoApplied: false,
+      laneEnvApplied: false,
       nextLane: 0,
       activeLane: null,
       laneStep: "FIRST",
@@ -1246,7 +1246,8 @@ export function playCard(
   state: GameState,
   playerId: PlayerId,
   instanceId: string,
-  target?: PlayTarget
+  target?: PlayTarget,
+  deferOnPlay = false
 ): GameState {
   const valid = getValidDropTargets(state, playerId, instanceId);
   if (!valid.canPlay) return state;
@@ -1295,7 +1296,7 @@ export function playCard(
       return next;
     }
 
-    if (def.onPlayEffect) {
+    if (def.onPlayEffect && !deferOnPlay) {
       executeCardEffect(
         next,
         playerId,
@@ -1405,7 +1406,7 @@ export function passPhase(state: GameState, playerId: PlayerId): GameState {
     next.phase = "COMBAT";
     next.activePlayer = null;
     next.combat = {
-      volcanoApplied: false,
+      laneEnvApplied: false,
       nextLane: 0,
       activeLane: null,
       laneStep: "FIRST",
@@ -1417,6 +1418,28 @@ export function passPhase(state: GameState, playerId: PlayerId): GameState {
   return next;
 }
 
+/** Indica si la línea tiene un entorno de inicio de combate con al menos una unidad afectada */
+export function hasLanePreCombatEffect(
+  state: GameState,
+  lane: LaneIndex
+): boolean {
+  if (lane === GAME_CONSTANTS.VOLCANO_LANE_INDEX) {
+    return state.board.human[lane] !== null || state.board.ai[lane] !== null;
+  }
+  const env = state.laneEnvironments[lane];
+  if (!env) return false;
+  if (env.effect.kind === "COMBAT_START_DAMAGE_ALL") {
+    return state.board.human[lane] !== null || state.board.ai[lane] !== null;
+  }
+  if (env.effect.kind === "COMBAT_START_ALLY_BUFF_ATTACK") {
+    return state.board[env.placedBy][lane] !== null;
+  }
+  if (env.effect.kind === "COMBAT_START_ENEMY_DAMAGE") {
+    return state.board[getOpponent(env.placedBy)][lane] !== null;
+  }
+  return false;
+}
+
 export function stepCombat(state: GameState): GameState {
   if (state.phase !== "COMBAT" || state.conjurationPause !== null) {
     return state;
@@ -1424,83 +1447,9 @@ export function stepCombat(state: GameState): GameState {
 
   const next: GameState = structuredClone(state);
 
-  // Paso 1: Volcán (Col. 1) y Entornos centrales de inicio de combate
-  if (!next.combat.volcanoApplied) {
-    next.combat.volcanoApplied = true;
-    const lane = GAME_CONSTANTS.VOLCANO_LANE_INDEX;
-    next.combat.activeLane = lane;
-
-    let preCombatTriggered = false;
-    for (const pid of [next.firstPlayer, next.secondPlayer]) {
-      const unit = next.board[pid][lane];
-      if (!unit) continue;
-      preCombatTriggered = true;
-      unit.attack += GAME_CONSTANTS.VOLCANO_ATTACK_BONUS;
-      applyUnitDamage(
-        next,
-        pid,
-        lane,
-        GAME_CONSTANTS.VOLCANO_HEALTH_PENALTY,
-        `Volcán (+1 Daño → ${getEffectiveAttack(next, unit)})`,
-        "volcano"
-      );
-    }
-
-    for (const cLane of GAME_CONSTANTS.CENTRAL_LANE_INDICES) {
-      const env = next.laneEnvironments[cLane];
-      if (!env) continue;
-
-      if (env.effect.kind === "COMBAT_START_DAMAGE_ALL") {
-        // Grieta Sísmica (N): daña a TODAS las unidades aquí
-        for (const pid of [next.firstPlayer, next.secondPlayer]) {
-          if (!next.board[pid][cLane]) continue;
-          preCombatTriggered = true;
-          applyUnitDamage(
-            next,
-            pid,
-            cLane,
-            env.effect.amount,
-            `${env.name} (Col. ${cLane + 1})`,
-            "volcano"
-          );
-        }
-      } else if (env.effect.kind === "COMBAT_START_ALLY_BUFF_ATTACK") {
-        // Núcleo de carga (A): +2 Daño solo a la unidad del dueño
-        const ally = next.board[env.placedBy][cLane];
-        if (ally) {
-          preCombatTriggered = true;
-          ally.attack += env.effect.amount;
-          addLog(
-            next,
-            `${env.name} (Col. ${cLane + 1}): ${ally.name} gana +${env.effect.amount} Daño (${getEffectiveAttack(next, ally)}/${getEffectiveHealth(next, ally)}).`,
-            "trick"
-          );
-        }
-      } else if (env.effect.kind === "COMBAT_START_ENEMY_DAMAGE") {
-        // Espinas (A): -2 vida solo a la unidad enemiga del dueño
-        const enemyOwner = getOpponent(env.placedBy);
-        if (next.board[enemyOwner][cLane]) {
-          preCombatTriggered = true;
-          applyUnitDamage(
-            next,
-            enemyOwner,
-            cLane,
-            env.effect.amount,
-            `${env.name} (Col. ${cLane + 1})`,
-            "volcano"
-          );
-        }
-      }
-    }
-
-    if (preCombatTriggered) {
-      return next;
-    }
-  }
-
-  // Paso 2: Combate columna por columna (Col. 1 → Col. 5)
-  // Quien tuvo 2 fases (firstPlayer) ataca primero en cada línea; secondPlayer responde
-  // (incluso si cayó a 0 HP por el golpe inicial de firstPlayer en esa línea).
+  // Combate columna por columna (Col. 1 → Col. 5):
+  // Cada entorno de inicio de combate (Volcán, Grieta, Espinas) se activa
+  // justo cuando el combate llega a SU línea, no todos a la vez.
   while (next.combat.nextLane < GAME_CONSTANTS.BOARD_COLUMNS) {
     const lane = next.combat.nextLane as LaneIndex;
     next.combat.activeLane = lane;
@@ -1511,8 +1460,79 @@ export function stepCombat(state: GameState): GameState {
     if (!unitFirst && !unitSecond) {
       next.combat.nextLane = lane + 1;
       next.combat.laneStep = "FIRST";
+      next.combat.laneEnvApplied = false;
       next.combat.pendingRetaliationDeath = false;
       continue;
+    }
+
+    // Paso previo de la línea: activar el entorno de ESTA columna si aplica
+    if (!next.combat.laneEnvApplied) {
+      next.combat.laneEnvApplied = true;
+      if (hasLanePreCombatEffect(next, lane)) {
+        if (lane === GAME_CONSTANTS.VOLCANO_LANE_INDEX) {
+          for (const pid of [next.firstPlayer, next.secondPlayer]) {
+            const unit = next.board[pid][lane];
+            if (!unit) continue;
+            unit.attack += GAME_CONSTANTS.VOLCANO_ATTACK_BONUS;
+            applyUnitDamage(
+              next,
+              pid,
+              lane,
+              GAME_CONSTANTS.VOLCANO_HEALTH_PENALTY,
+              `Volcán (+1 Daño → ${getEffectiveAttack(next, unit)})`,
+              "volcano"
+            );
+          }
+        } else {
+          const env = next.laneEnvironments[lane];
+          if (env) {
+            if (env.effect.kind === "COMBAT_START_DAMAGE_ALL") {
+              for (const pid of [next.firstPlayer, next.secondPlayer]) {
+                if (!next.board[pid][lane]) continue;
+                applyUnitDamage(
+                  next,
+                  pid,
+                  lane,
+                  env.effect.amount,
+                  `${env.name} (Col. ${lane + 1})`,
+                  "volcano"
+                );
+              }
+            } else if (env.effect.kind === "COMBAT_START_ALLY_BUFF_ATTACK") {
+              const ally = next.board[env.placedBy][lane];
+              if (ally) {
+                ally.attack += env.effect.amount;
+                addLog(
+                  next,
+                  `${env.name} (Col. ${lane + 1}): ${ally.name} gana +${env.effect.amount} Daño (${getEffectiveAttack(next, ally)}/${getEffectiveHealth(next, ally)}).`,
+                  "trick"
+                );
+              }
+            } else if (env.effect.kind === "COMBAT_START_ENEMY_DAMAGE") {
+              const enemyOwner = getOpponent(env.placedBy);
+              if (next.board[enemyOwner][lane]) {
+                applyUnitDamage(
+                  next,
+                  enemyOwner,
+                  lane,
+                  env.effect.amount,
+                  `${env.name} (Col. ${lane + 1})`,
+                  "volcano"
+                );
+              }
+            }
+          }
+        }
+
+        // Si el entorno eliminó a todas las unidades de esta línea, pasar a la siguiente
+        if (!next.board[next.firstPlayer][lane] && !next.board[next.secondPlayer][lane]) {
+          next.combat.nextLane = lane + 1;
+          next.combat.laneStep = "FIRST";
+          next.combat.laneEnvApplied = false;
+          next.combat.pendingRetaliationDeath = false;
+        }
+        return next;
+      }
     }
 
     if (unitFirst && unitSecond) {
@@ -1560,6 +1580,7 @@ export function stepCombat(state: GameState): GameState {
           }
           next.combat.nextLane = lane + 1;
           next.combat.laneStep = "FIRST";
+          next.combat.laneEnvApplied = false;
           next.combat.pendingRetaliationDeath = false;
         } else {
           // Permanece en la misma línea para que secondPlayer responda (aunque esté en 0 HP)
@@ -1606,6 +1627,7 @@ export function stepCombat(state: GameState): GameState {
 
       next.combat.nextLane = lane + 1;
       next.combat.laneStep = "FIRST";
+      next.combat.laneEnvApplied = false;
       next.combat.pendingRetaliationDeath = false;
       return next;
     }
@@ -1614,6 +1636,7 @@ export function stepCombat(state: GameState): GameState {
     if (unitFirst && !unitSecond) {
       next.combat.nextLane = lane + 1;
       next.combat.laneStep = "FIRST";
+      next.combat.laneEnvApplied = false;
       next.combat.pendingRetaliationDeath = false;
       if (unitFirst.frozen) {
         unitFirst.frozen = false;
@@ -1638,6 +1661,7 @@ export function stepCombat(state: GameState): GameState {
     if (!unitFirst && unitSecond) {
       next.combat.nextLane = lane + 1;
       next.combat.laneStep = "FIRST";
+      next.combat.laneEnvApplied = false;
       next.combat.pendingRetaliationDeath = false;
       if (unitSecond.frozen) {
         unitSecond.frozen = false;
@@ -1707,7 +1731,7 @@ export function stepCombat(state: GameState): GameState {
   next.phase = "DEPLOY_1";
   next.activePlayer = next.firstPlayer;
   next.combat = {
-    volcanoApplied: false,
+    laneEnvApplied: false,
     nextLane: 0,
     activeLane: null,
     laneStep: "FIRST",
@@ -1730,6 +1754,17 @@ export function resolveConjuration(
 ): GameState {
   if (!state.conjurationPause || state.conjurationPause.playerId !== playerId) {
     return state;
+  }
+
+  // Juicio no se puede lanzar si el rival no tiene unidades en el tablero (solo guardar o usar Apoyo)
+  if (
+    choice.action === "CAST_ULTIMATE" &&
+    state.conjurationPause.ultimateCardId === "ult_juicio"
+  ) {
+    const opp = getOpponent(playerId);
+    if (!state.board[opp].some((u) => u !== null)) {
+      return state;
+    }
   }
 
   const next: GameState = structuredClone(state);
@@ -1800,10 +1835,36 @@ export function resolveConjuration(
     if (pause.resumePhase === "COMBAT" && pause.resumeCombatLane !== undefined) {
       next.combat.nextLane = pause.resumeCombatLane;
       next.combat.laneStep = "FIRST";
+      next.combat.laneEnvApplied = false;
       next.combat.pendingRetaliationDeath = false;
     }
   }
 
+  return next;
+}
+
+export function triggerUnitOnPlay(
+  state: GameState,
+  playerId: PlayerId,
+  lane: LaneIndex,
+  cardId: string
+): GameState {
+  if (state.phase === "GAME_OVER" || state.conjurationPause !== null) {
+    return state;
+  }
+  const unit = state.board[playerId][lane];
+  if (!unit || unit.cardId !== cardId) return state;
+  const def = getCardDefinition(cardId);
+  if (!def.onPlayEffect) return state;
+
+  const next: GameState = structuredClone(state);
+  executeCardEffect(
+    next,
+    playerId,
+    def.onPlayEffect,
+    { lane, owner: playerId },
+    next.phase
+  );
   return next;
 }
 
@@ -1813,7 +1874,20 @@ export function applyGameAction(
 ): GameState {
   switch (action.type) {
     case "PLAY_CARD":
-      return playCard(state, action.playerId, action.instanceId, action.target);
+      return playCard(
+        state,
+        action.playerId,
+        action.instanceId,
+        action.target,
+        action.deferOnPlay
+      );
+    case "TRIGGER_ON_PLAY":
+      return triggerUnitOnPlay(
+        state,
+        action.playerId,
+        action.lane,
+        action.cardId
+      );
     case "PASS_PHASE":
       return passPhase(state, action.playerId);
     case "STEP_COMBAT":

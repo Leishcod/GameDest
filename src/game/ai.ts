@@ -250,7 +250,19 @@ export function chooseNextAIAction(state: GameState): GameAction | null {
             const hasBonusAtk = def.trickEffects?.some(
               (e) => e.kind === "BONUS_ATTACK_TARGET"
             );
-            score += getEffectiveAttack(state, unit) * 2.5 + (hasBonusAtk ? 9 : 4);
+            const effAtk = getEffectiveAttack(state, unit);
+            if (hasBonusAtk) {
+              if (unit.frozen) {
+                // Solo vale la pena descongelar con Adrenalina si el aliado es fuerte
+                score = effAtk >= 3 ? 9 + effAtk * 2 : -4;
+              } else if (effAtk <= 0) {
+                score = 2;
+              } else {
+                score += effAtk * 2.5 + 9;
+              }
+            } else {
+              score += effAtk * 2.5 + 4;
+            }
           }
 
           if (score > bestScore) {
@@ -281,8 +293,34 @@ export function chooseNextAIAction(state: GameState): GameAction | null {
 }
 
 export function chooseAIConjuration(state: GameState): ConjurationChoice {
+  const ultId = state.conjurationPause?.ultimateCardId;
   const enemyUnits = state.board.human.filter(Boolean).length;
   const allyUnits = state.board.ai.filter(Boolean).length;
+
+  // Si la Ultimate es Juicio y el rival no tiene unidades, NO se puede lanzar (solo Apoyo o guardar)
+  if (ultId === "ult_juicio") {
+    if (enemyUnits >= 1) {
+      let bestLane: LaneIndex = 0;
+      let bestAtk = -1;
+      let bestHp = -1;
+      for (let i = 0; i < GAME_CONSTANTS.BOARD_COLUMNS; i++) {
+        const u = state.board.human[i];
+        if (!u) continue;
+        const atk = getEffectiveAttack(state, u);
+        const hp = getEffectiveHealth(state, u);
+        if (atk > bestAtk || (atk === bestAtk && hp > bestHp)) {
+          bestAtk = atk;
+          bestHp = hp;
+          bestLane = i as LaneIndex;
+        }
+      }
+      return { action: "CAST_ULTIMATE", targetLane: bestLane };
+    }
+    if (allyUnits >= 1 || state.players.ai.hand.length <= 6) {
+      return { action: "CAST_SUPPORT" };
+    }
+    return { action: "SAVE_BOTH" };
+  }
 
   if (enemyUnits >= 1 || state.players.human.hp <= 13) {
     return { action: "CAST_ULTIMATE" };

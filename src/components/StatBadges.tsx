@@ -2,7 +2,7 @@
 
 interface BadgeProps {
   value: number;
-  size?: "sm" | "md";
+  size?: "sm" | "board" | "md";
   highlight?: "buff" | "debuff" | "normal";
 }
 
@@ -95,17 +95,22 @@ export function AttackDiamondBadge({
   const box =
     size === "md"
       ? "h-9 w-9 sm:h-10 sm:w-10"
-      : "h-[25px] w-[25px] sm:h-8 sm:w-8";
+      : size === "board"
+        ? "h-[29px] w-[29px] sm:h-9 sm:w-9"
+        : "h-[25px] w-[25px] sm:h-8 sm:w-8";
   const text =
     size === "md"
       ? "text-sm sm:text-base"
-      : "text-[11px] sm:text-[13px]";
-  const fill =
-    highlight === "debuff"
-      ? "#475569"
-      : highlight === "buff"
-        ? "#16a34a"
-        : "#15803d";
+      : size === "board"
+        ? "text-[13px] sm:text-[15px]"
+        : "text-[11px] sm:text-[13px]";
+
+  const numColorClass =
+    highlight === "buff"
+      ? "text-[#86efac] [text-shadow:0_1px_3px_#05050a]"
+      : highlight === "debuff"
+        ? "text-[#fda4af] [text-shadow:0_1px_3px_#05050a]"
+        : "text-white [text-shadow:0_1px_3px_#05050a]";
 
   return (
     <span
@@ -114,19 +119,19 @@ export function AttackDiamondBadge({
     >
       <svg
         viewBox="0 0 36 36"
-        className="h-full w-full drop-shadow-[0_2px_5px_rgba(0,0,0,0.85)]"
+        className="h-full w-full drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)]"
         aria-hidden="true"
       >
         <polygon
           points="18,2 34,18 18,34 2,18"
-          fill={fill}
-          stroke="#05050a"
-          strokeWidth="3.2"
+          fill="#15803d"
+          stroke="#0f172a"
+          strokeWidth="2"
           strokeLinejoin="round"
         />
       </svg>
       <span
-        className={`absolute font-display font-black leading-none text-white [text-shadow:0_1px_3px_#05050a] ${text}`}
+        className={`absolute font-display font-black leading-none ${numColorClass} ${text}`}
       >
         {value}
       </span>
@@ -143,17 +148,22 @@ export function HealthHeartBadge({
   const box =
     size === "md"
       ? "h-9 w-9 sm:h-10 sm:w-10"
-      : "h-[25px] w-[25px] sm:h-8 sm:w-8";
+      : size === "board"
+        ? "h-[29px] w-[29px] sm:h-9 sm:w-9"
+        : "h-[25px] w-[25px] sm:h-8 sm:w-8";
   const text =
     size === "md"
       ? "text-sm sm:text-base"
-      : "text-[11px] sm:text-[13px]";
-  const fill =
+      : size === "board"
+        ? "text-[13px] sm:text-[15px]"
+        : "text-[11px] sm:text-[13px]";
+
+  const numColorClass =
     highlight === "buff"
-      ? "#e11d48"
+      ? "text-[#86efac] [text-shadow:0_1px_3px_#05050a]"
       : highlight === "debuff"
-        ? "#7f1d1d"
-        : "#dc2626";
+        ? "text-[#fda4af] [text-shadow:0_1px_3px_#05050a]"
+        : "text-white [text-shadow:0_1px_3px_#05050a]";
 
   return (
     <span
@@ -162,19 +172,19 @@ export function HealthHeartBadge({
     >
       <svg
         viewBox="0 0 36 36"
-        className="h-full w-full drop-shadow-[0_2px_5px_rgba(0,0,0,0.85)]"
+        className="h-full w-full drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)]"
         aria-hidden="true"
       >
         <path
           d="M18 32 C18 32 4 23 4 12.5 C4 7.5 8 4 12.5 4 C15.2 4 17.2 5.4 18 7.2 C18.8 5.4 20.8 4 23.5 4 C28 4 32 7.5 32 12.5 C32 23 18 32 18 32 Z"
-          fill={fill}
-          stroke="#05050a"
-          strokeWidth="3.2"
+          fill="#dc2626"
+          stroke="#0f172a"
+          strokeWidth="2"
           strokeLinejoin="round"
         />
       </svg>
       <span
-        className={`absolute -mt-0.5 font-display font-black leading-none text-white [text-shadow:0_1px_3px_#05050a] ${text}`}
+        className={`absolute -mt-0.5 font-display font-black leading-none ${numColorClass} ${text}`}
       >
         {value}
       </span>

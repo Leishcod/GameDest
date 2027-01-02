@@ -9,6 +9,7 @@ import {
   getEffectiveAttack,
   getOpponent,
   getValidDropTargets,
+  hasLanePreCombatEffect,
   isLaneEnvironment,
 } from "@/game/engine";
 import {
@@ -23,7 +24,32 @@ import {
   PlayTarget,
   TurnPhase,
 } from "@/game/types";
-import { RotateCcw, ScrollText, ShieldAlert, Trophy, X } from "lucide-react";
+import {
+  isSoundMuted,
+  playAttack,
+  playCardDraw,
+  playCombatStart,
+  playDeploy,
+  playEnergyGain,
+  playEnvPlace,
+  playHandLimit,
+  playHeroHit,
+  playHit,
+  playPassPhase,
+  playThreshold10,
+  playTrickPreview,
+  playUnitDeath,
+  toggleSoundMuted,
+} from "@/game/sound";
+import {
+  RotateCcw,
+  ScrollText,
+  ShieldAlert,
+  Trophy,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Board,
@@ -115,12 +141,16 @@ export function GameClient() {
   const [activeVfx, setActiveVfx] = useState<ActiveTrickVfx[]>([]);
   const [drawBatch, setDrawBatch] = useState<DrawAnimBatch | null>(null);
   const [energyBatch, setEnergyBatch] = useState<EnergyGainBatch | null>(null);
+  const [hiddenHandIds, setHiddenHandIds] = useState<string[]>([]);
+  const [soundMuted, setSoundMutedState] = useState(false);
 
   const bouncedKeysRef = useRef<Set<string>>(new Set());
   const vfxIdRef = useRef(1);
   const drawBatchIdRef = useRef(1);
   const energyBatchIdRef = useRef(1);
   const prevTurnRef = useRef<number>(1);
+  const prevPhaseRef = useRef<TurnPhase | null>(null);
+  const prevConjurationRef = useRef<boolean>(false);
   const pendingEnergyGainRef = useRef<{ human?: number; ai?: number } | null>(
     null
   );
@@ -130,12 +160,22 @@ export function GameClient() {
   const pendingDrawDelayMsRef = useRef<number>(0);
   const bastionDelayMsRef = useRef<number>(1050);
 
+  useEffect(() => {
+    setSoundMutedState(isSoundMuted());
+  }, []);
+
+  const handleToggleSound = () => {
+    const next = toggleSoundMuted();
+    setSoundMutedState(next);
+  };
+
   const showEnergyGain = (
     payload: { human?: number; ai?: number },
     delayMs = 0
   ) => {
     const fire = () => {
       const id = energyBatchIdRef.current++;
+      playEnergyGain();
       setEnergyBatch({ id, human: payload.human, ai: payload.ai });
       setTimeout(() => {
         setEnergyBatch((prev) => (prev?.id === id ? null : prev));
@@ -205,6 +245,39 @@ export function GameClient() {
     const def = getCardDefinition(cardInst.cardId);
 
     if (def.type !== "TRUCO") {
+      if (def.onPlayEffect && action.target?.lane !== undefined) {
+        const lane = action.target.lane;
+        const onPlayDelayMs =
+          def.id === "asesin"
+            ? 1380
+            : def.id === "yeti"
+              ? 1350
+              : def.id === "medico_calmante"
+                ? 1350
+                : def.id === "titanium"
+                  ? 1250
+                  : 1000;
+        triggerPlayVisuals(currentState, action);
+        // 1) Invocar el personaje primero sin aplicar su habilidad todavía
+        setState((prev) =>
+          prev ? applyGameAction(prev, { ...action, deferOnPlay: true }) : prev
+        );
+        // 2) Ejecutar la habilidad justo en el impacto/instante de la animación
+        setTimeout(() => {
+          setState((prev) =>
+            prev
+              ? applyGameAction(prev, {
+                  type: "TRIGGER_ON_PLAY",
+                  playerId: action.playerId,
+                  lane,
+                  cardId: def.id,
+                })
+              : prev
+          );
+        }, onPlayDelayMs);
+        return;
+      }
+
       triggerPlayVisuals(currentState, action);
       setState((prev) => (prev ? applyGameAction(prev, action) : prev));
       return;
@@ -236,20 +309,21 @@ export function GameClient() {
       };
     }
 
-    const isJuicio = def.id === "ult_juicio";
-    const isMordida = def.id === "mordida";
-    const isCohete = def.id === "cohete_fantastico";
-    const impactDelay =
-      (isJuicio || isMordida || isCohete) && t?.lane !== undefined
-        ? isMordida
-          ? 480
-          : isCohete
-            ? 540
-            : 550
-        : 0;
+    const impactDelay = (() => {
+      if (t?.lane === undefined) return 0;
+      if (def.id === "ult_juicio") return 550;
+      if (def.id === "cohete_fantastico") return 540;
+      if (def.id === "mordida") return 480;
+      if (def.id === "meteoro") return 460;
+      if (def.id === "descarga") return 420;
+      if (def.id === "adrenalina") return 420;
+      if (def.id === "chispa_precisa") return 360;
+      return 0;
+    })();
 
     // 1) Aparece la carta de truco sobre el objetivo durante 0.75s
     holdLock(800 + impactDelay);
+    playTrickPreview();
     spawnVfx([previewVfx], 750);
 
     // 2) 0.75s después actúa la animación del truco y su efecto
@@ -279,18 +353,43 @@ export function GameClient() {
       const dir = action.playerId === "human" ? "up" : "down";
 
       if (def.id === "asesin") {
-        setBonusAttackSlots((prev) => ({ ...prev, [slotKey]: dir }));
-        setTimeout(() => {
-          setBonusAttackSlots((prev) => {
-            const c = { ...prev };
-            delete c[slotKey];
-            return c;
-          });
-        }, 680);
+        // Asesin: entra y 1 segundo después hace su ataque extra (si entra vivo y con daño > 0)
+        const env = currentState.laneEnvironments[lane];
+        const envDebuffAtk =
+          env &&
+          env.effect.kind === "PASSIVE_ENEMY_DEBUFF" &&
+          env.placedBy !== action.playerId
+            ? env.effect.attack
+            : 0;
+        const envDebuffHp =
+          env &&
+          env.effect.kind === "PASSIVE_ENEMY_DEBUFF" &&
+          env.placedBy !== action.playerId
+            ? env.effect.health
+            : 0;
+        const entryAtk = Math.max(
+          0,
+          (def.attack ?? 0) + (cardInst.bonusAttack ?? 0) - envDebuffAtk
+        );
+        const entryHp =
+          (def.health ?? 0) + (cardInst.bonusHealth ?? 0) - envDebuffHp;
+        if (entryAtk > 0 && entryHp > 0) {
+          holdLock(1700);
+          setTimeout(() => {
+            playAttack();
+            setBonusAttackSlots((prev) => ({ ...prev, [slotKey]: dir }));
+          }, 1000);
+          setTimeout(() => {
+            setBonusAttackSlots((prev) => {
+              const c = { ...prev };
+              delete c[slotKey];
+              return c;
+            });
+          }, 1680);
+        }
       } else if (def.id === "estratega") {
         // Estratega: espera 1 segundo al desplegarse, luego grita al aire agitando su bandera y roba 1 carta
-        holdLock(1050);
-        pendingDrawDelayMsRef.current = 1000;
+        holdLock(1150);
         setTimeout(() => {
           setConjuringUnits((prev) => ({ ...prev, [slotKey]: "shouting" }));
         }, 1000);
@@ -302,17 +401,44 @@ export function GameClient() {
           });
         }, 2320);
       } else if (def.id === "yeti") {
-        // Rectángulo celeste vertical con copos pequeños recorriendo la línea hacia el enemigo
-        spawnVfx(
-          [{ cardId: "yeti_frost_beam", owner: action.playerId, lane }],
-          860
-        );
+        // Yeti: entra y 1 segundo después hace su grito "> <" y barrido vertical celeste de congelamiento
+        holdLock(1850);
+        const instId = cardInst.instanceId;
+        setTimeout(() => {
+          setDeployingUnits((prev) => ({ ...prev, [instId]: true }));
+          spawnVfx(
+            [{ cardId: "yeti_frost_beam", owner: action.playerId, lane }],
+            860
+          );
+        }, 1000);
+        setTimeout(() => {
+          setDeployingUnits((prev) => {
+            const c = { ...prev };
+            delete c[instId];
+            return c;
+          });
+        }, 1820);
+      } else if (def.id === "titanium") {
+        // Titanium: entra y 1 segundo después golpea su escudo con su espada
+        holdLock(1650);
+        const instId = cardInst.instanceId;
+        setTimeout(() => {
+          setDeployingUnits((prev) => ({ ...prev, [instId]: true }));
+        }, 1000);
+        setTimeout(() => {
+          setDeployingUnits((prev) => {
+            const c = { ...prev };
+            delete c[instId];
+            return c;
+          });
+        }, 1680);
       } else if (def.id === "medico_calmante") {
-        // Médic: al desplegarse en un entorno, espera 1 segundo, alza su esfera con pulso verde y luego cura a todos
+        // Médic: al desplegarse en un entorno, espera 1 segundo, alza su esfera con pulso verde y cura a todos
+        const instId = cardInst.instanceId;
         if (isLaneEnvironment(currentState, lane)) {
-          holdLock(1750);
-          // Bastión Orbital espera 1 segundo DESPUÉS de que terminen de curarse todos los aliados
-          bastionDelayMsRef.current = 2300;
+          holdLock(1900);
+          // Como la curación ocurre en 1350ms, Bastión espera 1 segundo después de eso
+          bastionDelayMsRef.current = 1000;
           const heals: Array<Omit<ActiveTrickVfx, "id">> = [
             { cardId: "heal_wave", owner: action.playerId, lane },
           ];
@@ -326,21 +452,37 @@ export function GameClient() {
             }
           });
           setTimeout(() => {
+            setDeployingUnits((prev) => ({ ...prev, [instId]: true }));
             spawnVfx(
               [{ cardId: "medic_orb_pulse", owner: action.playerId, lane }],
-              460
+              520
             );
           }, 1000);
           setTimeout(() => {
             spawnVfx(heals, 820);
-          }, 1320);
+          }, 1350);
+          setTimeout(() => {
+            setDeployingUnits((prev) => {
+              const c = { ...prev };
+              delete c[instId];
+              return c;
+            });
+          }, 1850);
         } else {
           setTimeout(() => {
+            setDeployingUnits((prev) => ({ ...prev, [instId]: true }));
             spawnVfx(
               [{ cardId: "medic_orb_pulse", owner: action.playerId, lane }],
               460
             );
           }, 1000);
+          setTimeout(() => {
+            setDeployingUnits((prev) => {
+              const c = { ...prev };
+              delete c[instId];
+              return c;
+            });
+          }, 1650);
         }
       }
       return;
@@ -348,6 +490,7 @@ export function GameClient() {
 
     // Colocación de TRUCO-ENTORNO: pausa de 1.5s para ver su animación de entrada completa
     if (def.type === "TRUCO" && def.subcategory === "ENTORNO") {
+      playEnvPlace();
       holdLock(1500);
       return;
     }
@@ -473,10 +616,30 @@ export function GameClient() {
     };
 
     if (damaged) {
+      playHeroHit();
       setHitHero(damaged);
       const t = setTimeout(() => setHitHero(null), 400);
       return () => clearTimeout(t);
     }
+  }, [state]);
+
+  // Sonido al iniciar Combate y al abrir Umbral de 10 HP
+  useEffect(() => {
+    if (!state) {
+      prevPhaseRef.current = null;
+      prevConjurationRef.current = false;
+      return;
+    }
+    if (state.phase === "COMBAT" && prevPhaseRef.current !== "COMBAT") {
+      playCombatStart();
+    }
+    prevPhaseRef.current = state.phase;
+
+    const hasConj = state.conjurationPause !== null;
+    if (hasConj && !prevConjurationRef.current) {
+      playThreshold10();
+    }
+    prevConjurationRef.current = hasConj;
   }, [state]);
 
   // Detectar daño y muerte de unidades en el tablero para animarlos en tiempo real
@@ -493,6 +656,7 @@ export function GameClient() {
     const newDeaths: Record<string, DyingUnitGhost> = {};
     const newHits: Record<string, number> = {};
     const newDeploys: Record<string, boolean> = {};
+    let anyNewUnitEntered = false;
 
     for (const pid of ["human", "ai"] as PlayerId[]) {
       for (let lane = 0; lane < GAME_CONSTANTS.BOARD_COLUMNS; lane++) {
@@ -506,7 +670,15 @@ export function GameClient() {
             (u) => u && u.instanceId === currUnit.instanceId
           );
           if (!existedBefore) {
-            newDeploys[currUnit.instanceId] = true;
+            anyNewUnitEntered = true;
+            // Yeti, Titanium y Médico tienen su animación especial 1 segundo DESPUÉS de entrar
+            const delayedDeployAbility =
+              currUnit.cardId === "yeti" ||
+              currUnit.cardId === "titanium" ||
+              currUnit.cardId === "medico_calmante";
+            if (!delayedDeployAbility) {
+              newDeploys[currUnit.instanceId] = true;
+            }
           }
         }
 
@@ -541,6 +713,10 @@ export function GameClient() {
     const deathKeys = Object.keys(newDeaths);
     const hitKeys = Object.keys(newHits);
 
+    if (anyNewUnitEntered) {
+      playDeploy();
+    }
+
     if (deployIds.length > 0) {
       setDeployingUnits((prev) => ({ ...prev, ...newDeploys }));
       setTimeout(() => {
@@ -553,6 +729,7 @@ export function GameClient() {
     }
 
     if (deathKeys.length > 0) {
+      playUnitDeath();
       setDyingUnits((prev) => ({ ...prev, ...newDeaths }));
       setTimeout(() => {
         setDyingUnits((prev) => {
@@ -564,6 +741,7 @@ export function GameClient() {
     }
 
     if (hitKeys.length > 0) {
+      playHit();
       setDamagePopups((prev) => ({ ...prev, ...newHits }));
       setTimeout(() => {
         setDamagePopups((prev) => {
@@ -650,6 +828,10 @@ export function GameClient() {
         1
       );
       const drawDuration = 1280 + count * 120;
+      const newIds = drawnHuman.map((c) => c.instanceId);
+      if (newIds.length > 0) {
+        setHiddenHandIds((prev) => [...prev, ...newIds]);
+      }
 
       // Paso 1 (0ms → 320ms): la carta dorada regresa a la mano de Taxer
       setConjuringUnits((prev) => {
@@ -677,6 +859,12 @@ export function GameClient() {
         });
 
         if (hasDrawOrLimit) {
+          if (drawnHuman.length > 0 || drawnAiCount > 0) {
+            playCardDraw(Math.max(drawnHuman.length, drawnAiCount));
+          }
+          if (humanHandFull || aiHandFull) {
+            playHandLimit();
+          }
           const id = drawBatchIdRef.current++;
           setDrawBatch({
             id,
@@ -687,6 +875,10 @@ export function GameClient() {
           });
           setTimeout(() => {
             setDrawBatch((prev) => (prev?.id === id ? null : prev));
+            if (newIds.length > 0) {
+              const idSet = new Set(newIds);
+              setHiddenHandIds((prev) => prev.filter((x) => !idSet.has(x)));
+            }
           }, drawDuration);
         }
       }, 570);
@@ -715,8 +907,18 @@ export function GameClient() {
         drawnAiCount + (aiHandFull ? 1 : 0)
       );
       const duration = 1280 + count * 120;
+      const newIds = drawnHuman.map((c) => c.instanceId);
+      if (newIds.length > 0) {
+        setHiddenHandIds((prev) => [...prev, ...newIds]);
+      }
 
       const triggerBatch = () => {
+        if (drawnHuman.length > 0 || drawnAiCount > 0) {
+          playCardDraw(Math.max(drawnHuman.length, drawnAiCount));
+        }
+        if (humanHandFull || aiHandFull) {
+          playHandLimit();
+        }
         const id = drawBatchIdRef.current++;
         setDrawBatch({
           id,
@@ -727,6 +929,10 @@ export function GameClient() {
         });
         setTimeout(() => {
           setDrawBatch((prev) => (prev?.id === id ? null : prev));
+          if (newIds.length > 0) {
+            const idSet = new Set(newIds);
+            setHiddenHandIds((prev) => prev.filter((x) => !idSet.has(x)));
+          }
         }, duration);
       };
 
@@ -763,6 +969,7 @@ export function GameClient() {
     pendingDrawDelayMsRef.current = 0;
     setDrawBatch(null);
     setEnergyBatch(null);
+    setHiddenHandIds([]);
     setConjuringUnits({});
     setBastionPendingOffset({});
     setState(createInitialGameState(config));
@@ -790,6 +997,7 @@ export function GameClient() {
     pendingDrawDelayMsRef.current = 0;
     setDrawBatch(null);
     setEnergyBatch(null);
+    setHiddenHandIds([]);
     setConjuringUnits({});
     setBastionPendingOffset({});
     setState(createInitialGameState(matchConfig));
@@ -811,7 +1019,7 @@ export function GameClient() {
   };
 
   // Detectar eventos de curación de Bastión Orbital: espera 1s DESPUÉS de que se hayan curado
-  // y luego frena todo el tablero emitiendo 1 pulso +1 HP por cada entidad curada en armonía secuencial
+  // y luego frena todo el tablero emitiendo 1 pulso +1 HP estrictamente UNO POR UNO por cada entidad curada
   useEffect(() => {
     if (!state) return;
     const fresh = state.bastionHealEvents.filter(
@@ -820,8 +1028,9 @@ export function GameClient() {
     if (fresh.length === 0) return;
 
     const startDelay = bastionDelayMsRef.current;
-    bastionDelayMsRef.current = 1050;
-    const stepMs = 460;
+    bastionDelayMsRef.current = 1000;
+    const stepMs = 1000;
+    const perUnitStep: Record<string, number> = {};
 
     for (const ev of fresh) {
       seenBastionEventIdsRef.current.add(ev.id);
@@ -831,10 +1040,12 @@ export function GameClient() {
       }));
 
       for (let step = 0; step < ev.count; step++) {
+        const seqIdx = perUnitStep[ev.instanceId] ?? 0;
+        perUnitStep[ev.instanceId] = seqIdx + 1;
         setTimeout(() => {
           spawnVfx(
             [{ cardId: "bastion_pulse", owner: ev.owner, lane: ev.lane }],
-            430
+            480
           );
           setBastionPendingOffset((prev) => {
             const nextVal = (prev[ev.instanceId] ?? 1) - 1;
@@ -845,7 +1056,7 @@ export function GameClient() {
             }
             return { ...prev, [ev.instanceId]: nextVal };
           });
-        }, startDelay + step * stepMs);
+        }, startDelay + seqIdx * stepMs);
       }
     }
   }, [state]);
@@ -869,15 +1080,17 @@ export function GameClient() {
           if (action.choice.action === "CAST_ULTIMATE") {
             const ultId = state.conjurationPause?.ultimateCardId;
             if (ultId === "ult_juicio") {
-              const targetLane = state.board.human.findIndex((u) => u !== null);
-              if (targetLane >= 0) {
+              const targetLane =
+                action.choice.targetLane ??
+                (state.board.human.findIndex((u) => u !== null) as LaneIndex);
+              if (targetLane >= 0 && state.board.human[targetLane]) {
                 holdLock(1180);
                 spawnVfx(
                   [
                     {
                       cardId: `preview:${ultId}`,
                       owner: "human",
-                      lane: targetLane as LaneIndex,
+                      lane: targetLane,
                     },
                   ],
                   750
@@ -888,7 +1101,7 @@ export function GameClient() {
                       {
                         cardId: "ult_juicio",
                         owner: "human",
-                        lane: targetLane as LaneIndex,
+                        lane: targetLane,
                       },
                     ],
                     920
@@ -952,17 +1165,7 @@ export function GameClient() {
       return;
     }
 
-    // 1) Efecto inicial de Volcán y entornos de inicio de combate (pausa legible de 850ms)
-    if (!state.combat.volcanoApplied) {
-      const timer = setTimeout(() => {
-        setState((prev) =>
-          prev ? applyGameAction(prev, { type: "STEP_COMBAT" }) : prev
-        );
-      }, 850);
-      return () => clearTimeout(timer);
-    }
-
-    // 2) Buscar siguiente carril activo (Col. 1 → Col. 5)
+    // 1) Buscar siguiente carril activo (Col. 1 → Col. 5)
     let nextActiveLane: LaneIndex | null = null;
     for (
       let i = state.combat.nextLane;
@@ -977,6 +1180,55 @@ export function GameClient() {
 
     if (nextActiveLane !== null) {
       const lane = nextActiveLane;
+
+      // 2) Si ESTA línea tiene un entorno de inicio de combate (Volcán, Grieta, Espinas),
+      // se activa justo ahora al llegar el combate a esta línea con su animación propia
+      if (
+        !state.combat.laneEnvApplied &&
+        hasLanePreCombatEffect(state, lane)
+      ) {
+        setCombatAnim({
+          lane,
+          humanAttacking: false,
+          aiAttacking: false,
+        });
+
+        // Efecto visual del entorno en ESTA línea
+        const envVfx: Array<Omit<ActiveTrickVfx, "id">> = [];
+        if (lane === GAME_CONSTANTS.VOLCANO_LANE_INDEX) {
+          if (state.board.human[lane]) {
+            envVfx.push({ cardId: "env_volcan_hit", owner: "human", lane });
+          }
+          if (state.board.ai[lane]) {
+            envVfx.push({ cardId: "env_volcan_hit", owner: "ai", lane });
+          }
+        } else {
+          const env = state.laneEnvironments[lane];
+          if (env?.cardId === "env_grieta_sismica") {
+            envVfx.push({ cardId: "env_grieta_quake", lane });
+          } else if (env?.cardId === "env_espinas") {
+            const enemyOwner = getOpponent(env.placedBy);
+            if (state.board[enemyOwner][lane]) {
+              envVfx.push({
+                cardId: "env_espinas_hit",
+                owner: enemyOwner,
+                lane,
+              });
+            }
+          }
+        }
+        if (envVfx.length > 0) {
+          spawnVfx(envVfx, 680);
+        }
+
+        const envTimer = setTimeout(() => {
+          setState((prev) =>
+            prev ? applyGameAction(prev, { type: "STEP_COMBAT" }) : prev
+          );
+        }, 620);
+        return () => clearTimeout(envTimer);
+      }
+
       const humanUnit = state.board.human[lane];
       const aiUnit = state.board.ai[lane];
       const bothPresent = Boolean(humanUnit && aiUnit);
@@ -1014,12 +1266,19 @@ export function GameClient() {
         aiAttacking = canUnitAttack(aiUnit, false);
       }
 
-      const preDelay =
-        bothPresent && state.combat.laneStep === "SECOND" ? 420 : 620;
-      const animDuration = humanAttacking || aiAttacking ? 640 : 320;
+      const hasAnyAttack = humanAttacking || aiAttacking;
+      const preDelay = !hasAnyAttack
+        ? 240
+        : bothPresent && state.combat.laneStep === "SECOND"
+          ? 420
+          : 620;
+      const animDuration = hasAnyAttack ? 640 : 180;
 
       let resolveTimer: ReturnType<typeof setTimeout> | null = null;
       const lungeTimer = setTimeout(() => {
+        if (hasAnyAttack) {
+          playAttack();
+        }
         setCombatAnim({
           lane,
           humanAttacking,
@@ -1040,7 +1299,19 @@ export function GameClient() {
       };
     }
 
-    // 3) Fin de combate: Lago Curativo (Col. 5) y siguiente turno (pausa armoniosa de 850ms)
+    // 3) Fin de combate: Lago Curativo (Col. 5) con destello difuminado en los pies y siguiente turno
+    const lakeLane = GAME_CONSTANTS.HEALING_LAKE_LANE_INDEX;
+    const lakeVfx: Array<Omit<ActiveTrickVfx, "id">> = [];
+    for (const pid of ["human", "ai"] as PlayerId[]) {
+      const u = state.board[pid][lakeLane];
+      if (u && u.lakeHealCount < GAME_CONSTANTS.HEALING_LAKE_MAX_TRIGGERS) {
+        lakeVfx.push({ cardId: "env_lake_heal", owner: pid, lane: lakeLane });
+      }
+    }
+    if (lakeVfx.length > 0) {
+      spawnVfx(lakeVfx, 760);
+    }
+
     const endTimer = setTimeout(() => {
       setCombatAnim(null);
       setState((prev) =>
@@ -1104,6 +1375,7 @@ export function GameClient() {
 
   const handlePass = () => {
     if (isBoardLocked) return;
+    playPassPhase();
     setDraggedCardId(null);
     setSelectedCardId(null);
     setPendingMove(null);
@@ -1300,6 +1572,19 @@ export function GameClient() {
           <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
+              onClick={handleToggleSound}
+              title={soundMuted ? "Activar sonidos" : "Silenciar sonidos"}
+              aria-label={soundMuted ? "Activar sonidos" : "Silenciar sonidos"}
+              className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/12 bg-white/[0.05] p-1.5 text-slate-200 transition-[background-color,transform] duration-150 hover:bg-white/[0.1] active:scale-[0.97] sm:rounded-xl"
+            >
+              {soundMuted ? (
+                <VolumeX className="h-3.5 w-3.5 text-rose-300" />
+              ) : (
+                <Volume2 className="h-3.5 w-3.5 text-emerald-300" />
+              )}
+            </button>
+            <button
+              type="button"
               onClick={() => setShowLogsMobile(true)}
               title="Historial"
               className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/12 bg-white/[0.05] p-1.5 text-slate-200 transition-[background-color,transform] duration-150 hover:bg-white/[0.1] active:scale-[0.97] xl:hidden"
@@ -1326,8 +1611,10 @@ export function GameClient() {
         <div className="rainbow-divider" />
       </header>
 
-      {/* Banner cuando la IA activa su Umbral de 10 HP */}
-      {state.conjurationPause?.playerId === "ai" && (
+      {/* Banner cuando la IA activa su Umbral de 10 HP (espera a que termine Taxer/robos) */}
+      {state.conjurationPause?.playerId === "ai" &&
+        drawBatch === null &&
+        Object.keys(conjuringUnits).length === 0 && (
         <div className="flex shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-400/60 bg-amber-500/15 px-4 py-1.5 font-display text-xs font-bold text-amber-200">
           <ShieldAlert className="h-4 w-4 animate-pulse text-amber-300" />
           La IA activa su Conjuración de 10 HP...
@@ -1467,6 +1754,7 @@ export function GameClient() {
           <Hand
             state={state}
             isLocked={isBoardLocked}
+            hiddenCardIds={hiddenHandIds}
             onDragStart={(id) => {
               if (isBoardLocked) return;
               setDraggedCardId(id);
@@ -1571,11 +1859,18 @@ export function GameClient() {
         </div>
       )}
 
-      {/* Modal de Conjuración en 10 HP */}
+      {/* Modal de Conjuración en 10 HP (espera primero a que Taxer/robos terminen de conjurar) */}
       {state.conjurationPause?.playerId === "human" &&
-        !pendingJuicioConjuration && (
+        !pendingJuicioConjuration &&
+        drawBatch === null &&
+        Object.keys(conjuringUnits).length === 0 &&
+        actionLockCount === 0 && (
           <ConjurationModal
             pause={state.conjurationPause}
+            canCastUltimate={
+              state.conjurationPause.ultimateCardId !== "ult_juicio" ||
+              state.board.ai.some((u) => u !== null)
+            }
             onResolve={handleResolveConjuration}
           />
         )}

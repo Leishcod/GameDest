@@ -596,6 +596,86 @@
   animation: energy-text-expand 880ms cubic-bezier(0.22, 1, 0.36, 1) 340ms both;
 }
 
+@keyframes quake-shake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  12% {
+    transform: translate(-3px, 2px);
+  }
+  25% {
+    transform: translate(3px, -2px);
+  }
+  38% {
+    transform: translate(-3px, -1px);
+  }
+  52% {
+    transform: translate(3px, 2px);
+  }
+  66% {
+    transform: translate(-2px, 1px);
+  }
+  80% {
+    transform: translate(2px, -1px);
+  }
+}
+
+.animate-quake-shake {
+  animation: quake-shake 560ms ease-in-out both;
+}
+
+@keyframes env-foot-glow {
+  0% {
+    opacity: 0;
+    transform: scale(0.45) translateY(6px);
+  }
+  32% {
+    opacity: 1;
+    transform: scale(1.12) translateY(-2px);
+  }
+  70% {
+    opacity: 0.85;
+    transform: scale(1.04) translateY(-4px);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.25) translateY(-8px);
+  }
+}
+
+.animate-env-foot-glow {
+  animation: env-foot-glow 660ms ease-out both;
+}
+
+@keyframes thorn-spikes-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(100%) scaleY(0.35);
+  }
+  26% {
+    opacity: 1;
+    transform: translateY(0%) scaleY(1.12);
+  }
+  42% {
+    opacity: 1;
+    transform: translateY(4%) scaleY(1);
+  }
+  72% {
+    opacity: 1;
+    transform: translateY(4%) scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(95%) scaleY(0.4);
+  }
+}
+
+.animate-thorn-spikes-rise {
+  transform-origin: bottom center;
+  animation: thorn-spikes-rise 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* Movimiento idle estilo PvZ Heroes en el tablero (respiración / squash & stretch suave) */
 @keyframes unit-idle-bob {
   0%,

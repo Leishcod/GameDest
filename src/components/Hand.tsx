@@ -9,6 +9,7 @@ import { HandCard } from "./CardView";
 interface HandProps {
   state: GameState;
   isLocked?: boolean;
+  hiddenCardIds?: string[];
   onDragStart: (instanceId: string) => void;
   onDragEnd: () => void;
   onTouchDragStart?: (instance: CardInstance, x: number, y: number) => void;
@@ -21,6 +22,7 @@ interface HandProps {
 export function Hand({
   state,
   isLocked = false,
+  hiddenCardIds = [],
   onDragStart,
   onDragEnd,
   onTouchDragStart,
@@ -29,7 +31,12 @@ export function Hand({
   onInspectCard,
   onPass,
 }: HandProps) {
-  const hand = state.players.human.hand;
+  const hand =
+    hiddenCardIds.length > 0
+      ? state.players.human.hand.filter(
+          (c) => !hiddenCardIds.includes(c.instanceId)
+        )
+      : state.players.human.hand;
   const isHumanTurn =
     state.activePlayer === "human" &&
     state.conjurationPause === null &&

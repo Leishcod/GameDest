@@ -357,6 +357,9 @@ export function Board({
                 <EnvironmentBackdrop
                   key={`${lane}_${activeEnv.cardId}_${activeEnv.placedBy}`}
                   cardId={activeEnv.cardId}
+                  isShaking={activeVfx.some(
+                    (v) => v.cardId === "env_grieta_quake" && v.lane === lane
+                  )}
                 />
               ) : (
                 <EnvironmentBackdrop
