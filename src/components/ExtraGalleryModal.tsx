@@ -87,7 +87,10 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
   >(null);
   const [medicPulseVisible, setMedicPulseVisible] = useState(false);
   const [animKey, setAnimKey] = useState(0);
-  const [trickPlaying, setTrickPlaying] = useState(false);
+  const [trickPhase, setTrickPhase] = useState<"idle" | "preview" | "vfx">(
+    "idle"
+  );
+  const trickPlaying = trickPhase === "vfx";
   const [juicioHit, setJuicioHit] = useState(false);
   const timersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
 
@@ -121,7 +124,7 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
       setSelectedId(filteredCards[0].id);
       setAnimMode("idle");
       setConjureStage(null);
-      setTrickPlaying(false);
+      setTrickPhase("idle");
       setJuicioHit(false);
     }
   }, [tab, filteredCards]);
@@ -177,8 +180,16 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
   const triggerTrickAnim = () => {
     clearPreviewTimers();
     setJuicioHit(false);
-    setTrickPlaying(true);
+    setTrickPhase("preview");
     setAnimKey((k) => k + 1);
+
+    // 1) Mostrar la carta de truco encima del objetivo durante 0.75s
+    timersRef.current.push(
+      setTimeout(() => {
+        setTrickPhase("vfx");
+        setAnimKey((k) => k + 1);
+      }, 750)
+    );
 
     if (
       selectedCard?.id === "ult_juicio" ||
@@ -192,15 +203,15 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
             ? 540
             : 550;
       timersRef.current.push(
-        setTimeout(() => setJuicioHit(true), impactMs),
+        setTimeout(() => setJuicioHit(true), 750 + impactMs),
         setTimeout(() => {
-          setTrickPlaying(false);
+          setTrickPhase("idle");
           setJuicioHit(false);
-        }, 1600)
+        }, 750 + 1600)
       );
     } else {
       timersRef.current.push(
-        setTimeout(() => setTrickPlaying(false), 1450)
+        setTimeout(() => setTrickPhase("idle"), 750 + 1450)
       );
     }
   };
@@ -285,7 +296,7 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
                       setSelectedId(card.id);
                       setAnimMode("idle");
                       setConjureStage(null);
-                      setTrickPlaying(false);
+                      setTrickPhase("idle");
                       setJuicioHit(false);
                     }}
                   />
@@ -412,6 +423,12 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
                       </div>
                     ) : (
                       <div className="relative flex h-full w-full items-center justify-center">
+                        {trickPhase === "preview" && (
+                          <SlotTrickVfx
+                            key={`prev_${animKey}`}
+                            cardId={`preview:${selectedCard.id}`}
+                          />
+                        )}
                         {trickPlaying && CENTER_VFX_IDS.has(selectedCard.id) && (
                           <CenterBoardTrickVfx
                             key={`cvfx_${animKey}`}

@@ -509,6 +509,93 @@
   animation: modal-pop 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+@keyframes trick-card-preview {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.55);
+  }
+  22% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.06);
+  }
+  78% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.86);
+  }
+}
+
+.animate-trick-card-preview {
+  animation: trick-card-preview 750ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes energy-battery-spin {
+  0% {
+    opacity: 0;
+    transform: scale(0.25) rotate(-360deg);
+  }
+  38% {
+    opacity: 1;
+    transform: scale(1.16) rotate(-18deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  84% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.82) rotate(0deg);
+  }
+}
+
+@keyframes energy-text-expand {
+  0% {
+    opacity: 0;
+    transform: scale(0.45);
+    letter-spacing: -0.04em;
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.25);
+    letter-spacing: 0.14em;
+  }
+  52% {
+    opacity: 1;
+    transform: scale(0.95);
+    letter-spacing: 0.02em;
+  }
+  68% {
+    opacity: 1;
+    transform: scale(1.02);
+    letter-spacing: 0.04em;
+  }
+  86% {
+    opacity: 1;
+    transform: scale(1);
+    letter-spacing: 0.03em;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.88);
+    letter-spacing: 0.02em;
+  }
+}
+
+.animate-energy-battery-spin {
+  animation: energy-battery-spin 1240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-energy-text-expand {
+  animation: energy-text-expand 880ms cubic-bezier(0.22, 1, 0.36, 1) 340ms both;
+}
+
 /* Movimiento idle estilo PvZ Heroes en el tablero (respiración / squash & stretch suave) */
 @keyframes unit-idle-bob {
   0%,

@@ -16,13 +16,19 @@ import {
 } from "@/game/types";
 import { ArrowRightLeft, Droplets, Plus, Sparkles } from "lucide-react";
 import { BoardUnitCard } from "./CardView";
-import { DrawAnimBatch, DrawOverlay } from "./DrawOverlay";
+import {
+  DrawAnimBatch,
+  DrawOverlay,
+  EnergyGainBatch,
+  EnergyGainOverlay,
+} from "./DrawOverlay";
 import { EnvironmentBackdrop } from "./EnvironmentBackdrop";
 import {
   ActiveTrickVfx,
   CenterBoardTrickVfx,
   LaneFrostBeamVfx,
   SlotTrickVfx,
+  TrickCastPreview,
 } from "./TrickVfx";
 
 export interface CombatAnimState {
@@ -58,6 +64,7 @@ interface BoardProps {
   damagePopups: Record<string, number>;
   activeVfx: ActiveTrickVfx[];
   drawBatch: DrawAnimBatch | null;
+  energyBatch?: EnergyGainBatch | null;
   onDropPlay: (instanceId: string, target?: PlayTarget) => void;
   onSelectMoveDestination: (destLane: LaneIndex) => void;
   onSelectJuicioTarget?: (lane: LaneIndex) => void;
@@ -144,6 +151,7 @@ export function Board({
   damagePopups,
   activeVfx,
   drawBatch,
+  energyBatch = null,
   onDropPlay,
   onSelectMoveDestination,
   onSelectJuicioTarget,
@@ -242,6 +250,9 @@ export function Board({
 
       {/* Animación de robo de cartas (giro 360° + desplazamiento a mano) */}
       {drawBatch && <DrawOverlay batch={drawBatch} />}
+
+      {/* Animación giratoria de +X ENERGÍA */}
+      {energyBatch && <EnergyGainOverlay batch={energyBatch} />}
 
       {isGlobalTrickActive && (
         <div className="pointer-events-none absolute inset-x-0 top-2 z-20 flex justify-center">
@@ -364,6 +375,18 @@ export function Board({
                     key={v.id}
                     direction={v.owner === "human" ? "up" : "down"}
                   />
+                ))}
+
+              {/* Vista previa de carta TRUCO-ENTORNO sobre la línea (0.75s antes de aplicarse) */}
+              {activeVfx
+                .filter(
+                  (v) =>
+                    v.cardId.startsWith("preview:") &&
+                    v.lane === lane &&
+                    v.owner === undefined
+                )
+                .map((v) => (
+                  <TrickCastPreview key={v.id} cardId={v.cardId.slice(8)} />
                 ))}
 
               {/* Fila superior: IA (personaje libre sobre el carril) */}

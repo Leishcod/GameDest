@@ -1,8 +1,10 @@
 "use client";
 
-import { LaneIndex, PlayerId } from "@/game/types";
+import { getCardDefinition } from "@/game/cards";
+import { CardAccent, LaneIndex, PlayerId } from "@/game/types";
 import React from "react";
 import { CharacterSprite } from "./CharacterSprite";
+import { EnergySquareBadge } from "./StatBadges";
 import { TrickArtwork } from "./TrickArtwork";
 
 export interface ActiveTrickVfx {
@@ -13,8 +15,86 @@ export interface ActiveTrickVfx {
   destinationLane?: LaneIndex;
 }
 
+const PREVIEW_ACCENT: Record<
+  CardAccent,
+  { border: string; glow: string; label: string; bg: string }
+> = {
+  amber: {
+    border: "border-amber-400/90",
+    glow: "shadow-[0_0_24px_rgba(251,191,36,0.55)]",
+    label: "text-amber-300",
+    bg: "from-amber-500/25",
+  },
+  crimson: {
+    border: "border-rose-400/90",
+    glow: "shadow-[0_0_24px_rgba(244,63,94,0.55)]",
+    label: "text-rose-300",
+    bg: "from-rose-500/25",
+  },
+  cyan: {
+    border: "border-cyan-400/90",
+    glow: "shadow-[0_0_24px_rgba(56,189,248,0.55)]",
+    label: "text-cyan-300",
+    bg: "from-cyan-500/25",
+  },
+  emerald: {
+    border: "border-emerald-400/90",
+    glow: "shadow-[0_0_24px_rgba(52,211,153,0.55)]",
+    label: "text-emerald-300",
+    bg: "from-emerald-500/25",
+  },
+  violet: {
+    border: "border-[#c084fc]/95",
+    glow: "shadow-[0_0_24px_rgba(192,132,252,0.6)]",
+    label: "text-[#e9d5ff]",
+    bg: "from-[#c084fc]/30",
+  },
+  slate: {
+    border: "border-slate-300/85",
+    glow: "shadow-[0_0_24px_rgba(203,213,225,0.45)]",
+    label: "text-slate-200",
+    bg: "from-slate-400/25",
+  },
+};
+
+/** Mini carta de truco que aparece encima del objetivo durante 0.75s antes de la animación */
+export function TrickCastPreview({ cardId }: { cardId: string }) {
+  const def = getCardDefinition(cardId);
+  const accent = PREVIEW_ACCENT[def.accentColor];
+  const subLabel = def.subcategory ?? "TRUCO";
+
+  return (
+    <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center">
+      <div
+        className={`animate-trick-card-preview relative flex h-[92px] w-[66px] flex-col items-center justify-between rounded-xl border-2 bg-[#0d0a1a]/95 p-1.5 sm:h-[118px] sm:w-[84px] sm:rounded-2xl sm:p-2 ${accent.border} ${accent.glow}`}
+      >
+        <div className="absolute right-1 top-1 z-10 sm:right-1.5 sm:top-1.5">
+          <EnergySquareBadge value={def.cost} size="sm" />
+        </div>
+        <div
+          className={`mt-2.5 flex w-full flex-1 items-center justify-center rounded-lg bg-gradient-to-b ${accent.bg} to-transparent p-1 sm:mt-3`}
+        >
+          <TrickArtwork
+            cardId={def.id}
+            className="h-10 w-10 sm:h-12 sm:w-12"
+          />
+        </div>
+        <span
+          className={`mt-0.5 font-display text-[8px] font-black uppercase tracking-wider sm:text-[10px] ${accent.label}`}
+        >
+          {subLabel}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 /** Animaciones dirigidas a una casilla específica */
 export function SlotTrickVfx({ cardId }: { cardId: string }) {
+  if (cardId.startsWith("preview:")) {
+    return <TrickCastPreview cardId={cardId.slice(8)} />;
+  }
+
   switch (cardId) {
     case "chispa_precisa":
       return (
@@ -56,7 +136,10 @@ export function SlotTrickVfx({ cardId }: { cardId: string }) {
     case "pulso":
       return (
         <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
-          <div className="animate-green-pulse h-24 w-24 rounded-full bg-emerald-400/50 ring-4 ring-emerald-300 shadow-[0_0_32px_#34d399]" />
+          <div className="animate-green-pulse absolute h-24 w-24 rounded-full bg-emerald-400/50 ring-4 ring-emerald-300 shadow-[0_0_32px_#34d399]" />
+          <div className="animate-vfx-pop relative h-16 w-16 drop-shadow-[0_0_16px_#34d399]">
+            <TrickArtwork cardId="pulso" className="h-full w-full" />
+          </div>
         </div>
       );
 
@@ -266,6 +349,10 @@ export function LaneFrostBeamVfx({ direction }: { direction: "up" | "down" }) {
 
 /** VFX globales sobre todo el tablero (Sobrecarga y Ultimates globales) */
 export function CenterBoardTrickVfx({ cardId }: { cardId: string }) {
+  if (cardId.startsWith("preview:")) {
+    return <TrickCastPreview cardId={cardId.slice(8)} />;
+  }
+
   switch (cardId) {
     case "sobrecarga":
       return (

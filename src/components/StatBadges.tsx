@@ -6,6 +6,70 @@ interface BadgeProps {
   highlight?: "buff" | "debuff" | "normal";
 }
 
+/** Batería azul celeste con rayo amarillo para el recurso de energía */
+export function EnergyBatteryIcon({
+  className = "h-5 w-4 sm:h-6 sm:w-5",
+}: {
+  className?: string;
+}) {
+  return (
+    <svg
+      viewBox="0 0 36 46"
+      className={`shrink-0 drop-shadow-[0_2px_5px_rgba(56,189,248,0.55)] ${className}`}
+      aria-hidden="true"
+    >
+      {/* Terminal metálico superior */}
+      <rect
+        x="11"
+        y="2"
+        width="14"
+        height="6"
+        rx="2.5"
+        fill="#cbd5e1"
+        stroke="#05050a"
+        strokeWidth="2.4"
+      />
+      {/* Cuerpo de la batería azul celeste */}
+      <rect
+        x="4"
+        y="7"
+        width="28"
+        height="36"
+        rx="7"
+        fill="#0284c7"
+        stroke="#05050a"
+        strokeWidth="2.8"
+      />
+      <rect
+        x="6.5"
+        y="9.5"
+        width="23"
+        height="31"
+        rx="5"
+        fill="#0ea5e9"
+      />
+      {/* Brillo de cristal izquierdo */}
+      <rect
+        x="9"
+        y="12"
+        width="4"
+        height="24"
+        rx="2"
+        fill="#7dd3fc"
+        opacity="0.65"
+      />
+      {/* Rayo amarillo brillante central */}
+      <polygon
+        points="20,13 11,26 17.5,26 15.5,37 25.5,23 19,23"
+        fill="#fde047"
+        stroke="#05050a"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 /** Cuadro amarillo con borde oscuro y el coste de energía en el centro */
 export function EnergySquareBadge({ value, size = "sm" }: BadgeProps) {
   const dim =

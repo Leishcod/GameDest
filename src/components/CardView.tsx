@@ -161,22 +161,28 @@ export function HandCard({
         <EnergySquareBadge value={cost} />
       </div>
 
-      {/* Centro: Sprite completo (sin recortar) en móvil y PC */}
+      {/* Centro: en celular el sprite se centra sobre toda la carta (detrás de las stats z-20) */}
       <div
-        className={`relative z-10 flex min-h-0 flex-1 items-center justify-center rounded-lg bg-gradient-to-b px-0.5 sm:my-1 sm:rounded-xl sm:px-1 ${style.radial}`}
+        className={`z-10 flex min-h-0 flex-1 items-center justify-center rounded-lg bg-gradient-to-b px-0.5 sm:relative sm:my-1 sm:rounded-xl sm:px-1 ${
+          forcePortrait ? "relative" : ""
+        } ${style.radial}`}
       >
         {def.type === "PERSONAJE" ? (
           <CharacterSprite
             cardId={def.id}
-            className={`drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)] transition-transform duration-200 group-hover:scale-105 sm:h-[68px] sm:w-[68px] ${
-              forcePortrait ? "h-[44px] w-[44px]" : "h-[38px] w-[38px]"
+            className={`drop-shadow-[0_6px_10px_rgba(0,0,0,0.65)] transition-transform duration-200 group-hover:scale-105 sm:h-[74px] sm:w-[74px] sm:translate-y-0 ${
+              forcePortrait
+                ? "h-[50px] w-[50px]"
+                : "absolute inset-0 m-auto h-[60px] w-[60px] translate-y-1.5 sm:static"
             }`}
           />
         ) : (
           <TrickArtwork
             cardId={def.id}
-            className={`drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)] transition-transform duration-200 group-hover:scale-105 sm:h-[64px] sm:w-[64px] ${
-              forcePortrait ? "h-[42px] w-[42px]" : "h-[36px] w-[36px]"
+            className={`drop-shadow-[0_6px_10px_rgba(0,0,0,0.65)] transition-transform duration-200 group-hover:scale-105 sm:h-[68px] sm:w-[68px] sm:translate-y-0 ${
+              forcePortrait
+                ? "h-[46px] w-[46px]"
+                : "absolute inset-0 m-auto h-[50px] w-[50px] -translate-y-1 sm:static"
             }`}
           />
         )}

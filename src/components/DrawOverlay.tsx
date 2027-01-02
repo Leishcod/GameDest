@@ -4,6 +4,7 @@ import { GAME_CONSTANTS } from "@/game/constants";
 import { CardInstance } from "@/game/types";
 import { Ban } from "lucide-react";
 import { HandCard } from "./CardView";
+import { EnergyBatteryIcon } from "./StatBadges";
 
 export interface DrawAnimBatch {
   id: number;
@@ -11,6 +12,12 @@ export interface DrawAnimBatch {
   aiCount: number;
   humanHandFull?: boolean;
   aiHandFull?: boolean;
+}
+
+export interface EnergyGainBatch {
+  id: number;
+  human?: number;
+  ai?: number;
 }
 
 /** Dorso secreto de carta para los robos de la IA */
@@ -93,6 +100,44 @@ export function DrawOverlay({ batch }: { batch: DrawAnimBatch }) {
           <div className="animate-card-draw-human">
             <HandLimitCard />
           </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Batería giratoria sin card + texto "+X ENERGÍA" con expansión y retracción al terminar de girar */
+function EnergyGainBurst({ amount }: { amount: number }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-1 sm:gap-1.5">
+      <div className="animate-energy-battery-spin">
+        <EnergyBatteryIcon className="h-14 w-14 drop-shadow-[0_0_20px_rgba(56,189,248,0.85)] sm:h-20 sm:w-20" />
+      </div>
+      <span className="animate-energy-text-expand font-display text-2xl font-black uppercase leading-none text-[#fde047] drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)] [text-shadow:0_0_16px_rgba(250,204,21,0.7),0_2px_4px_#05050b] sm:text-3xl">
+        +{amount} ENERGÍA
+      </span>
+    </div>
+  );
+}
+
+export function EnergyGainOverlay({ batch }: { batch: EnergyGainBatch }) {
+  return (
+    <div
+      key={batch.id}
+      className="pointer-events-none absolute inset-0 z-40 flex flex-col items-center justify-center gap-4 sm:gap-8"
+      aria-hidden="true"
+    >
+      {/* Mitad superior: +X Energía del rival */}
+      <div className="flex min-h-[104px] items-center justify-center sm:min-h-[136px]">
+        {batch.ai !== undefined && batch.ai > 0 && (
+          <EnergyGainBurst amount={batch.ai} />
+        )}
+      </div>
+
+      {/* Mitad inferior: +X Energía del jugador */}
+      <div className="flex min-h-[104px] items-center justify-center sm:min-h-[136px]">
+        {batch.human !== undefined && batch.human > 0 && (
+          <EnergyGainBurst amount={batch.human} />
         )}
       </div>
     </div>

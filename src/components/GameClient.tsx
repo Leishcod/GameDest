@@ -37,7 +37,7 @@ import {
 } from "./CardInspectorModal";
 import { HandCard } from "./CardView";
 import { ConjurationModal } from "./ConjurationModal";
-import { DrawAnimBatch } from "./DrawOverlay";
+import { DrawAnimBatch, EnergyGainBatch } from "./DrawOverlay";
 import { Hand } from "./Hand";
 import { HealthBar } from "./HealthBar";
 import { StartScreen } from "./StartScreen";
@@ -114,15 +114,39 @@ export function GameClient() {
   const [damagePopups, setDamagePopups] = useState<Record<string, number>>({});
   const [activeVfx, setActiveVfx] = useState<ActiveTrickVfx[]>([]);
   const [drawBatch, setDrawBatch] = useState<DrawAnimBatch | null>(null);
+  const [energyBatch, setEnergyBatch] = useState<EnergyGainBatch | null>(null);
 
   const bouncedKeysRef = useRef<Set<string>>(new Set());
   const vfxIdRef = useRef(1);
   const drawBatchIdRef = useRef(1);
+  const energyBatchIdRef = useRef(1);
+  const prevTurnRef = useRef<number>(1);
+  const pendingEnergyGainRef = useRef<{ human?: number; ai?: number } | null>(
+    null
+  );
   const seenLimitIdsRef = useRef<Set<string>>(new Set());
   const seenConjureTriggerIdsRef = useRef<Set<string>>(new Set());
   const seenBastionEventIdsRef = useRef<Set<string>>(new Set());
   const pendingDrawDelayMsRef = useRef<number>(0);
   const bastionDelayMsRef = useRef<number>(1050);
+
+  const showEnergyGain = (
+    payload: { human?: number; ai?: number },
+    delayMs = 0
+  ) => {
+    const fire = () => {
+      const id = energyBatchIdRef.current++;
+      setEnergyBatch({ id, human: payload.human, ai: payload.ai });
+      setTimeout(() => {
+        setEnergyBatch((prev) => (prev?.id === id ? null : prev));
+      }, 1250);
+    };
+    if (delayMs > 0) {
+      setTimeout(fire, delayMs);
+    } else {
+      fire();
+    }
+  };
 
   const holdLock = (ms: number) => {
     setActionLockCount((c) => c + 1);
@@ -132,9 +156,10 @@ export function GameClient() {
   };
 
   // Bloqueo global: todo el tablero se detiene mientras se roban/conjuran cartas,
-  // mientras corren despliegues con pausa (Estratega/Médic), pulsos de Bastión o Conjuración 10 HP.
+  // mientras aparece +X Energía, despliegues con pausa (Estratega/Médic), pulsos de Bastión o Conjuración 10 HP.
   const isBoardLocked =
     drawBatch !== null ||
+    energyBatch !== null ||
     Object.keys(conjuringUnits).length > 0 ||
     Object.keys(bastionPendingOffset).length > 0 ||
     actionLockCount > 0 ||
@@ -161,6 +186,83 @@ export function GameClient() {
     setTimeout(() => {
       setActiveVfx((prev) => prev.filter((v) => !ids.has(v.id)));
     }, duration);
+  };
+
+  /** Ejecuta una jugada de carta: si es TRUCO, muestra la carta 0.75s sobre el objetivo antes de la animación */
+  const executePlayAction = (currentState: GameState, action: GameAction) => {
+    if (action.type !== "PLAY_CARD") {
+      setState((prev) => (prev ? applyGameAction(prev, action) : prev));
+      return;
+    }
+
+    const player = currentState.players[action.playerId];
+    const cardInst = player.hand.find((c) => c.instanceId === action.instanceId);
+    if (!cardInst) {
+      setState((prev) => (prev ? applyGameAction(prev, action) : prev));
+      return;
+    }
+
+    const def = getCardDefinition(cardInst.cardId);
+
+    if (def.type !== "TRUCO") {
+      triggerPlayVisuals(currentState, action);
+      setState((prev) => (prev ? applyGameAction(prev, action) : prev));
+      return;
+    }
+
+    const t = action.target;
+    const opponent = getOpponent(action.playerId);
+    let previewVfx: Omit<ActiveTrickVfx, "id"> = { cardId: `preview:${def.id}` };
+
+    if (def.subcategory === "ENTORNO" && t?.lane !== undefined) {
+      previewVfx = { cardId: `preview:${def.id}`, lane: t.lane };
+    } else if (def.id === "meteoro" && t?.lane !== undefined) {
+      previewVfx = {
+        cardId: `preview:${def.id}`,
+        owner: opponent,
+        lane: t.lane,
+      };
+    } else if (def.id === "hierrizar") {
+      previewVfx = {
+        cardId: `preview:${def.id}`,
+        owner: action.playerId,
+        lane: t?.lane ?? 2,
+      };
+    } else if (t?.owner !== undefined && t.lane !== undefined) {
+      previewVfx = {
+        cardId: `preview:${def.id}`,
+        owner: t.owner,
+        lane: t.lane,
+      };
+    }
+
+    const isJuicio = def.id === "ult_juicio";
+    const isMordida = def.id === "mordida";
+    const isCohete = def.id === "cohete_fantastico";
+    const impactDelay =
+      (isJuicio || isMordida || isCohete) && t?.lane !== undefined
+        ? isMordida
+          ? 480
+          : isCohete
+            ? 540
+            : 550
+        : 0;
+
+    // 1) Aparece la carta de truco sobre el objetivo durante 0.75s
+    holdLock(800 + impactDelay);
+    spawnVfx([previewVfx], 750);
+
+    // 2) 0.75s después actúa la animación del truco y su efecto
+    setTimeout(() => {
+      triggerPlayVisuals(currentState, action);
+      if (impactDelay > 0) {
+        setTimeout(() => {
+          setState((prev) => (prev ? applyGameAction(prev, action) : prev));
+        }, impactDelay);
+      } else {
+        setState((prev) => (prev ? applyGameAction(prev, action) : prev));
+      }
+    }, 750);
   };
 
   const triggerPlayVisuals = (currentState: GameState, action: GameAction) => {
@@ -264,7 +366,10 @@ export function GameClient() {
         def.id === "apoyo_tactical_reserve"
       ) {
         if (def.id === "apoyo_tactical_reserve") {
+          holdLock(1050);
           pendingDrawDelayMsRef.current = 1000;
+          pendingEnergyGainRef.current =
+            action.playerId === "human" ? { human: 2 } : { ai: 2 };
         }
         spawnVfx([{ cardId: def.id }], 1350);
       } else if (def.id === "meteoro" && t?.lane !== undefined) {
@@ -466,12 +571,24 @@ export function GameClient() {
     }
   }, [state]);
 
-  // Detectar robo de cartas (turno, habilidades de personaje o trucos) para animarlas en el centro
+  // Detectar robo de cartas (inicio de partida, nuevo turno, habilidades o trucos) y +X Energía
   useEffect(() => {
     if (!state) {
       prevHandIdsRef.current = null;
+      prevTurnRef.current = 1;
+      pendingEnergyGainRef.current = null;
       setDrawBatch(null);
+      setEnergyBatch(null);
       return;
+    }
+
+    // Detectar cambio de turno (T2, T3, ...) para mostrar +X ENERGÍA a ambos lados tras el robo
+    if (state.turn > prevTurnRef.current) {
+      prevTurnRef.current = state.turn;
+      pendingEnergyGainRef.current = {
+        human: state.players.human.maxEnergy,
+        ai: state.players.ai.maxEnergy,
+      };
     }
 
     const currHumanIds = new Set(state.players.human.hand.map((c) => c.instanceId));
@@ -586,6 +703,14 @@ export function GameClient() {
     if (hasDrawOrLimit) {
       const delayMs = pendingDrawDelayMsRef.current;
       pendingDrawDelayMsRef.current = 0;
+      const pendingEnergy = pendingEnergyGainRef.current;
+      pendingEnergyGainRef.current = null;
+
+      const count = Math.max(
+        drawnHuman.length + (humanHandFull ? 1 : 0),
+        drawnAiCount + (aiHandFull ? 1 : 0)
+      );
+      const duration = 1280 + count * 120;
 
       const triggerBatch = () => {
         const id = drawBatchIdRef.current++;
@@ -596,11 +721,6 @@ export function GameClient() {
           humanHandFull,
           aiHandFull,
         });
-        const count = Math.max(
-          drawnHuman.length + (humanHandFull ? 1 : 0),
-          drawnAiCount + (aiHandFull ? 1 : 0)
-        );
-        const duration = 1280 + count * 120;
         setTimeout(() => {
           setDrawBatch((prev) => (prev?.id === id ? null : prev));
         }, duration);
@@ -611,17 +731,34 @@ export function GameClient() {
       } else {
         triggerBatch();
       }
+
+      if (pendingEnergy) {
+        showEnergyGain(pendingEnergy, delayMs + duration - 120);
+      }
+    } else if (pendingEnergyGainRef.current) {
+      const pendingEnergy = pendingEnergyGainRef.current;
+      pendingEnergyGainRef.current = null;
+      const delayMs = pendingDrawDelayMsRef.current;
+      pendingDrawDelayMsRef.current = 0;
+      showEnergyGain(pendingEnergy, delayMs);
     }
   }, [state]);
 
   const handleStartGame = (config: MatchConfig) => {
     setMatchConfig(config);
-    prevHandIdsRef.current = null;
+    // Iniciar con sets vacíos para animar el robo de las 4 cartas iniciales + "+1 ENERGÍA" a ambos lados
+    prevHandIdsRef.current = { human: new Set(), ai: new Set() };
+    prevTurnRef.current = 1;
+    pendingEnergyGainRef.current = {
+      human: GAME_CONSTANTS.INITIAL_ENERGY,
+      ai: GAME_CONSTANTS.INITIAL_ENERGY,
+    };
     seenLimitIdsRef.current.clear();
     seenConjureTriggerIdsRef.current.clear();
     seenBastionEventIdsRef.current.clear();
     pendingDrawDelayMsRef.current = 0;
     setDrawBatch(null);
+    setEnergyBatch(null);
     setConjuringUnits({});
     setBastionPendingOffset({});
     setState(createInitialGameState(config));
@@ -637,12 +774,18 @@ export function GameClient() {
 
   const handleRematch = () => {
     if (!matchConfig) return;
-    prevHandIdsRef.current = null;
+    prevHandIdsRef.current = { human: new Set(), ai: new Set() };
+    prevTurnRef.current = 1;
+    pendingEnergyGainRef.current = {
+      human: GAME_CONSTANTS.INITIAL_ENERGY,
+      ai: GAME_CONSTANTS.INITIAL_ENERGY,
+    };
     seenLimitIdsRef.current.clear();
     seenConjureTriggerIdsRef.current.clear();
     seenBastionEventIdsRef.current.clear();
     pendingDrawDelayMsRef.current = 0;
     setDrawBatch(null);
+    setEnergyBatch(null);
     setConjuringUnits({});
     setBastionPendingOffset({});
     setState(createInitialGameState(matchConfig));
@@ -719,41 +862,65 @@ export function GameClient() {
       const timer = setTimeout(() => {
         const action = chooseNextAIAction(state);
         if (action && action.type === "RESOLVE_CONJURATION") {
-          let isAiJuicioImpact = false;
           if (action.choice.action === "CAST_ULTIMATE") {
             const ultId = state.conjurationPause?.ultimateCardId;
             if (ultId === "ult_juicio") {
               const targetLane = state.board.human.findIndex((u) => u !== null);
               if (targetLane >= 0) {
-                isAiJuicioImpact = true;
+                holdLock(1180);
                 spawnVfx(
                   [
                     {
-                      cardId: "ult_juicio",
+                      cardId: `preview:${ultId}`,
                       owner: "human",
                       lane: targetLane as LaneIndex,
                     },
                   ],
-                  920
+                  750
                 );
+                setTimeout(() => {
+                  spawnVfx(
+                    [
+                      {
+                        cardId: "ult_juicio",
+                        owner: "human",
+                        lane: targetLane as LaneIndex,
+                      },
+                    ],
+                    920
+                  );
+                  setTimeout(() => {
+                    setState((prev) =>
+                      prev ? applyGameAction(prev, action) : prev
+                    );
+                  }, 380);
+                }, 750);
+                return;
               }
             } else if (ultId) {
-              spawnVfx([{ cardId: ultId }], 1050);
+              holdLock(800);
+              spawnVfx([{ cardId: `preview:${ultId}` }], 750);
+              setTimeout(() => {
+                spawnVfx([{ cardId: ultId }], 1050);
+                setState((prev) => (prev ? applyGameAction(prev, action) : prev));
+              }, 750);
+              return;
             }
           } else if (action.choice.action === "CAST_SUPPORT") {
             const supId = state.conjurationPause?.supportCardId;
             if (supId === "apoyo_tactical_reserve") {
-              pendingDrawDelayMsRef.current = 1000;
-              spawnVfx([{ cardId: supId }], 1050);
+              holdLock(1800);
+              spawnVfx([{ cardId: `preview:${supId}` }], 750);
+              setTimeout(() => {
+                pendingDrawDelayMsRef.current = 1000;
+                pendingEnergyGainRef.current = { ai: 2 };
+                spawnVfx([{ cardId: supId }], 1050);
+                setState((prev) => (prev ? applyGameAction(prev, action) : prev));
+              }, 750);
+              return;
             }
           }
-          if (isAiJuicioImpact) {
-            setTimeout(() => {
-              setState((prev) => (prev ? applyGameAction(prev, action) : prev));
-            }, 380);
-          } else {
-            setState((prev) => (prev ? applyGameAction(prev, action) : prev));
-          }
+          setState((prev) => (prev ? applyGameAction(prev, action) : prev));
         }
       }, 1000);
       return () => clearTimeout(timer);
@@ -765,8 +932,7 @@ export function GameClient() {
       const timer = setTimeout(() => {
         const action = chooseNextAIAction(state);
         if (action) {
-          triggerPlayVisuals(state, action);
-          setState((prev) => (prev ? applyGameAction(prev, action) : prev));
+          executePlayAction(state, action);
         }
       }, 750);
       return () => clearTimeout(timer);
@@ -913,31 +1079,13 @@ export function GameClient() {
       instanceId,
       target,
     };
-    const playedCard = state?.players.human.hand.find(
-      (c) => c.instanceId === instanceId
-    );
-    const isJuicio = playedCard?.cardId === "ult_juicio";
-    const isMordida = playedCard?.cardId === "mordida";
-    const isCohete = playedCard?.cardId === "cohete_fantastico";
-
-    if (state) {
-      triggerPlayVisuals(state, action);
-    }
 
     setDraggedCardId(null);
     setSelectedCardId(null);
     setPendingMove(null);
 
-    // En Juicio, Mordida y Cohete Fantástico, el enemigo muere justo en el impacto
-    if ((isJuicio || isMordida || isCohete) && target?.lane !== undefined) {
-      setTimeout(
-        () => {
-          setState((prev) => (prev ? applyGameAction(prev, action) : prev));
-        },
-        isMordida ? 480 : isCohete ? 540 : 550
-      );
-    } else {
-      setState((prev) => (prev ? applyGameAction(prev, action) : prev));
+    if (state) {
+      executePlayAction(state, action);
     }
   };
 
@@ -979,50 +1127,56 @@ export function GameClient() {
       }
     }
 
-    let isJuicioImpact = false;
+    setPendingJuicioConjuration(false);
+    const resolveAction: GameAction = {
+      type: "RESOLVE_CONJURATION",
+      playerId: "human",
+      choice,
+    };
+
     if (choice.action === "CAST_ULTIMATE") {
       if (ultId === "ult_juicio" && choice.targetLane !== undefined) {
-        isJuicioImpact = true;
-        spawnVfx(
-          [{ cardId: "ult_juicio", owner: "ai", lane: choice.targetLane }],
-          920
-        );
+        const lane = choice.targetLane;
+        holdLock(1180);
+        spawnVfx([{ cardId: `preview:${ultId}`, owner: "ai", lane }], 750);
+        setTimeout(() => {
+          spawnVfx([{ cardId: "ult_juicio", owner: "ai", lane }], 920);
+          setTimeout(() => {
+            setState((prev) =>
+              prev ? applyGameAction(prev, resolveAction) : prev
+            );
+          }, 380);
+        }, 750);
+        return;
       } else if (ultId !== "ult_juicio") {
-        spawnVfx([{ cardId: ultId }], 1050);
+        holdLock(800);
+        spawnVfx([{ cardId: `preview:${ultId}` }], 750);
+        setTimeout(() => {
+          spawnVfx([{ cardId: ultId }], 1050);
+          setState((prev) =>
+            prev ? applyGameAction(prev, resolveAction) : prev
+          );
+        }, 750);
+        return;
       }
     } else if (choice.action === "CAST_SUPPORT") {
       const supId = state.conjurationPause.supportCardId;
       if (supId === "apoyo_tactical_reserve") {
-        pendingDrawDelayMsRef.current = 1000;
-        spawnVfx([{ cardId: supId }], 1050);
+        holdLock(1800);
+        spawnVfx([{ cardId: `preview:${supId}` }], 750);
+        setTimeout(() => {
+          pendingDrawDelayMsRef.current = 1000;
+          pendingEnergyGainRef.current = { human: 2 };
+          spawnVfx([{ cardId: supId }], 1050);
+          setState((prev) =>
+            prev ? applyGameAction(prev, resolveAction) : prev
+          );
+        }, 750);
+        return;
       }
     }
 
-    setPendingJuicioConjuration(false);
-    if (isJuicioImpact) {
-      // Espera 380ms hasta el impacto del martillo dorado para destruir al enemigo y robar la carta
-      setTimeout(() => {
-        setState((prev) =>
-          prev
-            ? applyGameAction(prev, {
-                type: "RESOLVE_CONJURATION",
-                playerId: "human",
-                choice,
-              })
-            : prev
-        );
-      }, 380);
-    } else {
-      setState((prev) =>
-        prev
-          ? applyGameAction(prev, {
-              type: "RESOLVE_CONJURATION",
-              playerId: "human",
-              choice,
-            })
-          : prev
-      );
-    }
+    setState((prev) => (prev ? applyGameAction(prev, resolveAction) : prev));
   };
 
   const handleSelectJuicioTarget = (lane: LaneIndex) => {
@@ -1236,6 +1390,7 @@ export function GameClient() {
             damagePopups={damagePopups}
             activeVfx={activeVfx}
             drawBatch={drawBatch}
+            energyBatch={energyBatch}
             onDropPlay={handlePlayCard}
             onSelectMoveDestination={handleSelectMoveDestination}
             onSelectJuicioTarget={handleSelectJuicioTarget}
