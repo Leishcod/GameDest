@@ -56,7 +56,7 @@ export function HealthBar({
           onDropHeal(activeCardId);
         }
       }}
-      className={`cosmic-panel flex items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 sm:gap-3.5 sm:px-4 sm:py-2.5 transition-[border-color,box-shadow] duration-200 ${
+      className={`cosmic-panel grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 rounded-xl px-2.5 py-1.5 sm:gap-3 sm:px-4 sm:py-2 transition-[border-color,box-shadow] duration-200 ${
         canDropHeal
           ? "cursor-pointer !border-cyan-400 bg-cyan-500/15 shadow-[0_0_24px_rgba(56,189,248,0.35)]"
           : isHit
@@ -66,48 +66,14 @@ export function HealthBar({
               : ""
       }`}
     >
-      {/* Izquierda: Nombre completo + Vida grande + Barra corta */}
-      <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+      {/* Izquierda: Nombre completo + indicadores */}
+      <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
         {isActive && (
           <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-emerald-400" />
         )}
-        <span className="shrink-0 font-display text-sm font-extrabold text-white sm:text-lg">
+        <span className="truncate font-display text-xs font-extrabold text-white sm:text-lg">
           {player.name}
         </span>
-
-        <span className="inline-flex shrink-0 items-center gap-1 font-display text-sm font-black sm:text-lg">
-          <Heart
-            className={`h-4 w-4 sm:h-5 sm:w-5 ${
-              player.hp <= 10
-                ? "fill-amber-400 text-amber-400"
-                : "fill-rose-500 text-rose-400"
-            }`}
-          />
-          <span className="text-white">{player.hp}</span>
-          <span className="text-xs font-semibold text-slate-400 sm:text-sm">
-            /{player.maxHp}
-          </span>
-        </span>
-
-        {/* Barra de vida corta y compacta con marca en 10 HP */}
-        <div className="relative h-2 w-12 shrink-0 overflow-hidden rounded-full bg-[#07070e] ring-1 ring-white/15 sm:h-2.5 sm:w-32">
-          {player.thresholdTriggered && (
-            <div
-              className="absolute inset-y-0 right-0 bg-[repeating-linear-gradient(45deg,rgba(7,7,14,0.9),rgba(7,7,14,0.9)_6px,rgba(251,191,36,0.16)_6px,rgba(251,191,36,0.16)_12px)]"
-              style={{ width: `${100 - thresholdPercent}%` }}
-            />
-          )}
-          <div
-            className={`h-full rounded-full bg-gradient-to-r ${barColor} transition-[width] duration-300 ease-out`}
-            style={{ width: `${hpPercent}%` }}
-          />
-          <div
-            className="absolute inset-y-0 w-0.5 bg-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.9)]"
-            style={{ left: `${thresholdPercent}%` }}
-            title="Umbral 10 HP"
-          />
-        </div>
-
         {player.immuneThisTurn && (
           <Shield
             className="h-3.5 w-3.5 shrink-0 fill-amber-400/40 text-amber-300 sm:h-4 sm:w-4"
@@ -122,13 +88,49 @@ export function HealthBar({
         )}
       </div>
 
-      {/* Derecha: Batería de energía + Mazo + Mano del rival (siempre visible en celular) */}
-      <div className="flex shrink-0 items-center gap-2 text-xs sm:gap-4 sm:text-base">
+      {/* Centro: Corazón grande + Vida X/20 arriba + Barra corta debajo */}
+      <div className="flex items-center justify-center gap-1.5 sm:gap-2.5">
+        <Heart
+          className={`h-6 w-6 shrink-0 drop-shadow-[0_2px_6px_rgba(244,63,94,0.45)] sm:h-8 sm:w-8 ${
+            player.hp <= 10
+              ? "fill-amber-400 text-amber-300"
+              : "fill-rose-500 text-rose-400"
+          }`}
+        />
+        <div className="flex flex-col items-center gap-0.5 sm:gap-1">
+          <div className="font-display text-sm font-black leading-none tracking-tight sm:text-lg">
+            <span className="text-white">{player.hp}</span>
+            <span className="text-[11px] font-semibold text-slate-400 sm:text-sm">
+              /{player.maxHp}
+            </span>
+          </div>
+          <div className="relative h-2 w-16 overflow-hidden rounded-full bg-[#07070e] ring-1 ring-white/20 sm:h-2.5 sm:w-28">
+            {player.thresholdTriggered && (
+              <div
+                className="absolute inset-y-0 right-0 bg-[repeating-linear-gradient(45deg,rgba(7,7,14,0.9),rgba(7,7,14,0.9)_6px,rgba(251,191,36,0.16)_6px,rgba(251,191,36,0.16)_12px)]"
+                style={{ width: `${100 - thresholdPercent}%` }}
+              />
+            )}
+            <div
+              className={`h-full rounded-full bg-gradient-to-r ${barColor} transition-[width] duration-300 ease-out`}
+              style={{ width: `${hpPercent}%` }}
+            />
+            <div
+              className="absolute inset-y-0 w-0.5 bg-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.9)]"
+              style={{ left: `${thresholdPercent}%` }}
+              title="Umbral 10 HP"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Derecha: Batería de energía + Mazo + Mano del contrincante */}
+      <div className="flex shrink-0 items-center justify-end gap-1.5 text-xs sm:gap-3.5 sm:text-base">
         <span
-          className="inline-flex items-center gap-1 font-display text-sm font-black text-sky-300 sm:text-lg"
+          className="inline-flex items-center gap-1 font-display text-xs font-black text-sky-300 sm:text-lg"
           title="Energía"
         >
-          <EnergyBatteryIcon className="h-5 w-4 sm:h-6 sm:w-5" />
+          <EnergyBatteryIcon className="h-4 w-3.5 sm:h-6 sm:w-5" />
           <span>
             {player.energy}/{player.maxEnergy}
           </span>

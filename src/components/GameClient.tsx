@@ -403,17 +403,21 @@ export function GameClient() {
         t?.owner !== undefined &&
         t.lane !== undefined
       ) {
+        const targetUnit = currentState.board[t.owner][t.lane];
         const slotKey = `${t.owner}_${t.lane}`;
         const dir = t.owner === "human" ? "up" : "down";
         spawnVfx([{ cardId: "adrenalina", owner: t.owner, lane: t.lane }], 1200);
-        setBonusAttackSlots((prev) => ({ ...prev, [slotKey]: dir }));
-        setTimeout(() => {
-          setBonusAttackSlots((prev) => {
-            const c = { ...prev };
-            delete c[slotKey];
-            return c;
-          });
-        }, 720);
+        // Si está congelado, consume la congelación y NO anima el ataque extra
+        if (!targetUnit?.frozen) {
+          setBonusAttackSlots((prev) => ({ ...prev, [slotKey]: dir }));
+          setTimeout(() => {
+            setBonusAttackSlots((prev) => {
+              const c = { ...prev };
+              delete c[slotKey];
+              return c;
+            });
+          }, 720);
+        }
       } else if (
         def.id === "furtivador" &&
         t?.owner !== undefined &&
@@ -1264,38 +1268,34 @@ export function GameClient() {
 
   return (
     <div className="mx-auto flex h-[100dvh] max-w-[1440px] flex-col gap-1 overflow-hidden px-1 py-1 sm:gap-2 sm:px-3 sm:py-2.5 lg:px-4">
-      {/* Barra superior unificada (compacta en celular, completa en desktop) */}
+      {/* Barra superior minimalista + Stepper unificado de Fase del Turno (Celular y PC) */}
       <header className="cosmic-panel shrink-0 overflow-hidden rounded-xl sm:rounded-2xl">
-        <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-3.5 sm:py-2">
+        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 sm:px-3.5 sm:py-2">
           <div className="flex items-center gap-2 sm:gap-3">
             <h1 className="font-display text-base font-extrabold tracking-tight sm:text-xl">
               <span className="text-gradient">DestLanes</span>
             </h1>
-            <span className="font-display text-xs font-bold text-slate-300 sm:text-sm">
+            <span className="rounded-md bg-white/[0.07] px-1.5 py-0.5 font-display text-xs font-extrabold text-slate-200 sm:px-2 sm:text-sm">
               T{state.turn}
             </span>
           </div>
 
-          {/* En celular: solo fase activa; en sm+: barra completa */}
-          <div className="flex items-center gap-1 sm:gap-1.5">
-            {PHASE_STEPS.map((step) => {
-              const active = state.phase === step.id;
-              return (
-                <span
-                  key={step.id}
-                  className={`rounded-lg px-2 py-0.5 font-display text-xs font-bold transition-colors duration-150 sm:px-3 sm:py-1 sm:text-sm ${
-                    active
-                      ? step.id === "COMBAT"
-                        ? "bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/60"
-                        : "bg-[#6c5ce7]/30 text-white ring-1 ring-[#c084fc]/60"
-                      : "hidden text-slate-500 sm:inline"
-                  }`}
-                >
-                  {step.label}
-                </span>
-              );
-            })}
-          </div>
+          {/* Indicador compacto de turno activo */}
+          <span
+            className={`rounded-full px-2.5 py-0.5 font-display text-[11px] font-extrabold uppercase tracking-wider sm:px-3 sm:text-xs ${
+              state.phase === "COMBAT"
+                ? "bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/55"
+                : state.activePlayer === "human"
+                  ? "bg-emerald-500/18 text-emerald-200 ring-1 ring-emerald-400/50"
+                  : "bg-rose-500/18 text-rose-200 ring-1 ring-rose-400/50"
+            }`}
+          >
+            {state.phase === "COMBAT"
+              ? "Combate"
+              : state.activePlayer === "human"
+                ? "Tu turno"
+                : "Turno IA"}
+          </span>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
             <button
@@ -1362,9 +1362,9 @@ export function GameClient() {
         </div>
       )}
 
-      {/* Layout principal: Arena + Historial (en celular tablero comprimido y centrado verticalmente) */}
-      <div className="grid min-h-0 min-w-0 flex-1 gap-1.5 sm:gap-2.5 xl:grid-cols-[minmax(0,1fr)_250px]">
-        <div className="flex min-h-0 min-w-0 flex-col justify-between gap-1.5 sm:justify-start sm:gap-2">
+      {/* Layout principal: Arena + Historial (secciones bien juntas al tablero sin vacíos) */}
+      <div className="grid min-h-0 min-w-0 flex-1 gap-1.5 sm:gap-2 xl:grid-cols-[minmax(0,1fr)_250px]">
+        <div className="flex min-h-0 min-w-0 flex-col justify-center gap-1.5 sm:justify-start sm:gap-2">
           <HealthBar
             player={state.players.ai}
             isFirstThisTurn={state.firstPlayer === "ai"}
@@ -1416,6 +1416,53 @@ export function GameClient() {
             activeCardId={activeCardId}
             onDropHeal={(id) => handlePlayCard(id, { hero: "human" })}
           />
+
+          {/* Stepper de las 4 Fases del Turno debajo de la cinta de información (Celular y PC) */}
+          <div className="cosmic-panel flex shrink-0 items-center justify-center gap-1 rounded-xl px-2 py-1 sm:gap-2 sm:px-4 sm:py-1.5">
+            {PHASE_STEPS.map((step, idx) => {
+              const active = state.phase === step.id;
+              const currentIdx = PHASE_STEPS.findIndex(
+                (s) => s.id === state.phase
+              );
+              const passed = currentIdx > idx;
+              return (
+                <div key={step.id} className="flex items-center gap-1 sm:gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 font-display text-[10px] font-extrabold transition-all duration-150 sm:px-3 sm:py-0.5 sm:text-xs ${
+                      active
+                        ? step.id === "COMBAT"
+                          ? "bg-amber-500/25 text-amber-200 ring-1 ring-amber-400/70 shadow-[0_0_12px_rgba(251,191,36,0.3)]"
+                          : "bg-[#6c5ce7]/35 text-white ring-1 ring-[#c084fc]/75 shadow-[0_0_12px_rgba(192,132,252,0.3)]"
+                        : passed
+                          ? "text-slate-400"
+                          : "text-slate-500"
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        active
+                          ? step.id === "COMBAT"
+                            ? "bg-amber-300"
+                            : "bg-[#c084fc]"
+                          : passed
+                            ? "bg-emerald-400/70"
+                            : "bg-slate-600"
+                      }`}
+                    />
+                    {step.label}
+                  </span>
+                  {idx < PHASE_STEPS.length - 1 && (
+                    <span
+                      className={`h-px w-2.5 sm:w-6 ${
+                        passed ? "bg-emerald-400/50" : "bg-white/12"
+                      }`}
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
 
           <Hand
             state={state}

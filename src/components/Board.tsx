@@ -233,7 +233,7 @@ export function Board({
           onDropPlay(activeCardId);
         }
       }}
-      className={`cosmic-panel relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg p-1 transition-[border-color,box-shadow] duration-200 ease-out sm:rounded-2xl sm:p-3 ${
+      className={`cosmic-panel relative flex min-h-[260px] max-h-[46dvh] min-w-0 flex-1 flex-col overflow-hidden rounded-lg p-1 transition-[border-color,box-shadow] duration-200 ease-out sm:min-h-0 sm:max-h-none sm:rounded-2xl sm:p-3 ${
         isGlobalTrickActive
           ? "cursor-pointer !border-[#c084fc] shadow-[0_0_36px_rgba(192,132,252,0.32)]"
           : ""

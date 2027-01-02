@@ -170,10 +170,10 @@ export function HandCard({
         {def.type === "PERSONAJE" ? (
           <CharacterSprite
             cardId={def.id}
-            className={`drop-shadow-[0_6px_10px_rgba(0,0,0,0.65)] transition-transform duration-200 group-hover:scale-105 sm:h-[74px] sm:w-[74px] sm:translate-y-0 ${
+            className={`drop-shadow-[0_6px_10px_rgba(0,0,0,0.65)] transition-transform duration-200 group-hover:scale-105 sm:h-[74px] sm:w-[74px] ${
               forcePortrait
                 ? "h-[50px] w-[50px]"
-                : "absolute inset-0 m-auto h-[60px] w-[60px] translate-y-1.5 sm:static"
+                : "absolute inset-0 m-auto h-[60px] w-[60px] sm:static"
             }`}
           />
         ) : (

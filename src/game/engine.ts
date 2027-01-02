@@ -765,6 +765,16 @@ function performBonusAttack(
   attacker: BoardUnit,
   resumePhase: TurnPhase
 ): void {
+  // La congelación actúa por ataque: el ataque extra no se ejecuta, pero libera al personaje del hielo
+  if (attacker.frozen) {
+    attacker.frozen = false;
+    addLog(
+      state,
+      `${attacker.name} consume su congelación con el ataque extra y queda libre.`,
+      "lake"
+    );
+    return;
+  }
   const opponentId = getOpponent(attacker.owner);
   const opposing = state.board[opponentId][attacker.lane];
   if (opposing) {
@@ -1509,9 +1519,10 @@ export function stepCombat(state: GameState): GameState {
       // Subpaso 1: Ataca el aliado de firstPlayer (quien tuvo 2 fases)
       if (next.combat.laneStep === "FIRST") {
         if (unitFirst.frozen) {
+          unitFirst.frozen = false;
           addLog(
             next,
-            `Col. ${lane + 1}: ${unitFirst.name} está congelado y no ataca.`,
+            `Col. ${lane + 1}: ${unitFirst.name} consume su congelación y no ataca.`,
             "lake"
           );
         } else {
@@ -1537,9 +1548,10 @@ export function stepCombat(state: GameState): GameState {
 
         if (!survivingSecond || !secondCanRespond) {
           if (survivingSecond?.frozen) {
+            survivingSecond.frozen = false;
             addLog(
               next,
-              `Col. ${lane + 1}: ${survivingSecond.name} está congelado y no responde.`,
+              `Col. ${lane + 1}: ${survivingSecond.name} consume su congelación y no responde.`,
               "lake"
             );
           }
@@ -1559,19 +1571,25 @@ export function stepCombat(state: GameState): GameState {
       }
 
       // Subpaso 2: Responde el aliado de secondPlayer
-      const atkSecond = unitSecond.frozen
-        ? 0
-        : getEffectiveAttack(next, unitSecond);
-
-      if (atkSecond > 0) {
-        applyUnitDamage(
+      if (unitSecond.frozen) {
+        unitSecond.frozen = false;
+        addLog(
           next,
-          next.firstPlayer,
-          lane,
-          atkSecond,
-          `Col. ${lane + 1} (Respuesta de ${unitSecond.name})`,
-          "combat"
+          `Col. ${lane + 1}: ${unitSecond.name} consume su congelación y no responde.`,
+          "lake"
         );
+      } else {
+        const atkSecond = getEffectiveAttack(next, unitSecond);
+        if (atkSecond > 0) {
+          applyUnitDamage(
+            next,
+            next.firstPlayer,
+            lane,
+            atkSecond,
+            `Col. ${lane + 1} (Respuesta de ${unitSecond.name})`,
+            "combat"
+          );
+        }
       }
 
       if (
@@ -1598,9 +1616,10 @@ export function stepCombat(state: GameState): GameState {
       next.combat.laneStep = "FIRST";
       next.combat.pendingRetaliationDeath = false;
       if (unitFirst.frozen) {
+        unitFirst.frozen = false;
         addLog(
           next,
-          `Col. ${lane + 1}: ${unitFirst.name} está congelado y no ataca.`,
+          `Col. ${lane + 1}: ${unitFirst.name} consume su congelación y no ataca.`,
           "lake"
         );
       } else {
@@ -1621,9 +1640,10 @@ export function stepCombat(state: GameState): GameState {
       next.combat.laneStep = "FIRST";
       next.combat.pendingRetaliationDeath = false;
       if (unitSecond.frozen) {
+        unitSecond.frozen = false;
         addLog(
           next,
-          `Col. ${lane + 1}: ${unitSecond.name} está congelado y no ataca.`,
+          `Col. ${lane + 1}: ${unitSecond.name} consume su congelación y no ataca.`,
           "lake"
         );
       } else {
@@ -1639,7 +1659,7 @@ export function stepCombat(state: GameState): GameState {
     }
   }
 
-  // Paso 3: Fin de turno — Lago Curativo (Col. 5, máx. 3 veces) y limpieza de estados
+  // Paso 3: Fin de turno — Lago Curativo (Col. 5, máx. 3 veces) y limpieza de inmunidad
   const lakeLane = GAME_CONSTANTS.HEALING_LAKE_LANE_INDEX;
   for (const pid of [next.firstPlayer, next.secondPlayer]) {
     const unit = next.board[pid][lakeLane];
@@ -1656,13 +1676,12 @@ export function stepCombat(state: GameState): GameState {
     healUnit(next, unit, GAME_CONSTANTS.HEALING_LAKE_HEALTH_BONUS);
   }
 
-  // Limpiar Congelación e Inmunidad al finalizar el turno
+  // Limpiar solo Inmunidad al finalizar el turno (la Congelación persiste hasta consumir un ataque)
   for (const pid of ["human", "ai"] as PlayerId[]) {
     next.players[pid].immuneThisTurn = false;
     for (let i = 0; i < GAME_CONSTANTS.BOARD_COLUMNS; i++) {
       const unit = next.board[pid][i];
       if (!unit) continue;
-      unit.frozen = false;
       unit.immuneThisTurn = false;
     }
   }
