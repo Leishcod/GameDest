@@ -23,7 +23,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
   },
   corzeo: {
     id: "corzeo",
-    name: "Rocky",
+    name: "Zorro",
     type: "PERSONAJE",
     tier: "STANDARD",
     cost: 1,
@@ -34,18 +34,18 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
   },
   flyer: {
     id: "flyer",
-    name: "Flyer",
+    name: "Planeador",
     type: "PERSONAJE",
     tier: "STANDARD",
     cost: 1,
     attack: 2,
     health: 2,
     description: "",
-    accentColor: "cyan",
+    accentColor: "crimson",
   },
   forjador: {
     id: "forjador",
-    name: "Forjador",
+    name: "Forge",
     type: "PERSONAJE",
     tier: "STANDARD",
     cost: 2,
@@ -75,9 +75,9 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     cost: 2,
     attack: 1,
     health: 4,
-    onHeroDamageDraw: 1,
+    onHeroDamageConjure: 1,
     description:
-      "Al infligir daño al jugador rival, robas 1 carta.",
+      "Al infligir daño al jugador rival, conjuras 1 carta.",
     accentColor: "violet",
   },
   estratega: {
@@ -89,12 +89,12 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     attack: 2,
     health: 3,
     description: "Al entrar: robas 1 carta.",
-    accentColor: "violet",
+    accentColor: "emerald",
     onPlayEffect: { kind: "DRAW_CARDS", amount: 1 },
   },
   marseo: {
     id: "marseo",
-    name: "Marseo",
+    name: "FF",
     type: "PERSONAJE",
     tier: "STANDARD",
     cost: 3,
@@ -105,14 +105,14 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
   },
   medico_calmante: {
     id: "medico_calmante",
-    name: "Médic",
+    name: "Medic",
     type: "PERSONAJE",
     tier: "STANDARD",
     cost: 4,
     attack: 1,
     health: 5,
     description:
-      "Al entrar en un Entorno: aumenta +2 HP a ti y a todos los",
+      "Al entrar en un Entorno: aumenta +2 HP a ti y a todos los aliados",
     accentColor: "cyan",
     onPlayEffect: { kind: "HEAL_TEAM_IF_IN_ENVIRONMENT", amount: 2 },
   },
@@ -135,7 +135,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     tier: "STANDARD",
     cost: 4,
     attack: 2,
-    health: 3,
+    health: 5,
     onHealGainHealth: 1,
     description:
       "Cuando cualquier personaje del tablero o jugador se cure, obtiene +1 de vida extra por cada uno.",
@@ -152,7 +152,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     protection: 1,
     focus: 2,
     description:
-      "Protección 1 y Focus 2 (+2 de daño directo al jugador rival si no tiene bloqueo en su línea).",
+      "Protección 1 y Focus 2.",
     accentColor: "amber",
   },
   yeti: {
@@ -164,7 +164,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     attack: 3,
     health: 5,
     description:
-      "Al entrar: aplica Congelación al personaje del frente (no ataca en la fase de combate).",
+      "Al entrar: aplica Congelación al enemigo del frente.",
     accentColor: "cyan",
     onPlayEffect: { kind: "FREEZE_OPPOSING_UNIT" },
   },
@@ -190,14 +190,14 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     cost: 1,
     attack: 1,
     health: 2,
-    description: "Unidad táctica invocada por Protocolo.",
+    description: "",
     accentColor: "cyan",
   },
 
   // === TRUCOS ESTÁNDAR (9) ===
   chispa_precisa: {
     id: "chispa_precisa",
-    name: "Chispa Precisa",
+    name: "Chispa",
     type: "TRUCO",
     tier: "STANDARD",
     cost: 1,
@@ -223,10 +223,10 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     type: "TRUCO",
     tier: "STANDARD",
     cost: 2,
-    description: "Cura 3 de vida a tu jugador o a una unidad aliada.",
+    description: "Cura 4 de vida a tu jugador o a una unidad aliada.",
     accentColor: "cyan",
     targetType: "ALLY_UNIT_OR_HERO",
-    trickEffects: [{ kind: "HEAL_ALLY_OR_HERO", amount: 3 }],
+    trickEffects: [{ kind: "HEAL_ALLY_OR_HERO", amount: 4 }],
   },
   furtivador: {
     id: "furtivador",
@@ -259,10 +259,10 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     type: "TRUCO",
     tier: "STANDARD",
     cost: 3,
-    description: "Inflige 4 de daño a una unidad enemiga.",
+    description: "Inflige 5 de daño a una unidad enemiga.",
     accentColor: "amber",
     targetType: "ENEMY_UNIT",
-    trickEffects: [{ kind: "DAMAGE_UNIT", amount: 4 }],
+    trickEffects: [{ kind: "DAMAGE_UNIT", amount: 5 }],
   },
   trampolin: {
     id: "trampolin",
@@ -270,7 +270,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     type: "TRUCO",
     tier: "STANDARD",
     cost: 3,
-    description: "Rebota una unidad enemiga de vuelta al mazo del rival.",
+    description: "Rebota una unidad enemiga de vuelta a la mano del rival.",
     accentColor: "cyan",
     targetType: "ENEMY_UNIT",
     trickEffects: [{ kind: "BOUNCE_TO_DECK" }],
@@ -297,13 +297,37 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     tier: "STANDARD",
     cost: 5,
     description:
-      "Las unidades enemigas en la línea objetivo y en las líneas del costado sufren 3 de daño.",
+      "Inflinge 4 de daño a las unidades enemigas en la línea objetivo y en las líneas del costado.",
     accentColor: "crimson",
     targetType: "ENEMY_UNIT",
-    trickEffects: [{ kind: "DAMAGE_ADJACENT_ENEMIES", amount: 3 }],
+    trickEffects: [{ kind: "DAMAGE_ADJACENT_ENEMIES", amount: 4 }],
+  },
+  mordida: {
+    id: "mordida",
+    name: "Mordida",
+    type: "TRUCO",
+    tier: "STANDARD",
+    cost: 2,
+    description: "Destruye a un personaje cuyo daño sea de 4 o menos",
+    accentColor: "slate",
+    targetType: "ENEMY_UNIT",
+    targetMaxAttack: 4,
+    trickEffects: [{ kind: "DESTROY_TARGET_UNIT" }],
+  },
+  cohete_fantastico: {
+    id: "cohete_fantastico",
+    name: "Cohete Fantástico",
+    type: "TRUCO",
+    tier: "STANDARD",
+    cost: 3,
+    description: "Destruye a un personaje cuyo daño sea 4 o más",
+    accentColor: "crimson",
+    targetType: "ENEMY_UNIT",
+    targetMinAttack: 4,
+    trickEffects: [{ kind: "DESTROY_TARGET_UNIT" }],
   },
 
-  // === TRUCO — SUBCATEGORÍA ENTORNO (5) ===
+  // === TRUCO — SUBCATEGORÍA ENTORNO (4) ===
   env_grieta_sismica: {
     id: "env_grieta_sismica",
     name: "Grieta Sísmica",
@@ -321,23 +345,6 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
       effect: { kind: "COMBAT_START_DAMAGE_ALL", amount: 1 },
     },
   },
-  env_santuario: {
-    id: "env_santuario",
-    name: "Santuario",
-    type: "TRUCO",
-    subcategory: "ENTORNO",
-    tier: "STANDARD",
-    cost: 2,
-    description:
-      "Entorno de Apoyo (A) Pasivo: tu unidad en esta línea obtiene +1/+1 mientras permanezca aquí.",
-    accentColor: "emerald",
-    targetType: "CENTRAL_LANE",
-    environmentConfig: {
-      shortLabel: "+1/+1",
-      scope: "ALLY",
-      effect: { kind: "PASSIVE_ALLY_BUFF", attack: 1, health: 1 },
-    },
-  },
   env_niebla: {
     id: "env_niebla",
     name: "Niebla",
@@ -346,7 +353,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     tier: "STANDARD",
     cost: 2,
     description:
-      "Entorno de Apoyo (A) Pasivo: las unidades enemigas aquí tienen -1/-1 (mínimo 0 de daño; las enemigas con 1 de vida mueren al instante).",
+      "Entorno de Apoyo (A) Pasivo: las unidades enemigas aquí tienen -1/-1",
     accentColor: "violet",
     targetType: "CENTRAL_LANE",
     environmentConfig: {
@@ -363,13 +370,13 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     tier: "STANDARD",
     cost: 3,
     description:
-      "Entorno de Apoyo (A): al inicio del combate, tu unidad en esta línea gana +2 de daño antes de atacar.",
+      "Entorno de Apoyo (A) PASIVO: tu unidad en esta línea obtiene +2/+2 mientras permanezca aquí.",
     accentColor: "amber",
     targetType: "CENTRAL_LANE",
     environmentConfig: {
-      shortLabel: "+2 Daño",
+      shortLabel: "+2/+2",
       scope: "ALLY",
-      effect: { kind: "COMBAT_START_ALLY_BUFF_ATTACK", amount: 2 },
+      effect: { kind: "PASSIVE_ALLY_BUFF", attack: 2, health: 2 },
     },
   },
   env_espinas: {
@@ -522,8 +529,8 @@ export const DEFAULT_DECK_LIST: string[] = [
 
   // 5 Entornos
   "env_grieta_sismica",
-  "env_santuario",
   "env_niebla",
+  "env_nucleo_carga",
   "env_nucleo_carga",
   "env_espinas",
 ];

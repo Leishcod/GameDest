@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useEffect } from "react";
 import { CharacterSprite } from "./CharacterSprite";
+import { FormattedDescription } from "./FormattedDescription";
 import {
   AttackDiamondBadge,
   EnergySquareBadge,
@@ -201,8 +202,8 @@ export function CardInspectorModal({
                 <div className="mb-1 font-display text-xs font-bold uppercase tracking-wider text-slate-400">
                   Habilidad
                 </div>
-                <p className="text-base leading-relaxed text-slate-100">
-                  {def.description}
+                <p className="text-base leading-relaxed text-slate-200">
+                  <FormattedDescription text={def.description} />
                 </p>
               </div>
             )}

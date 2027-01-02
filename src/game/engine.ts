@@ -124,10 +124,15 @@ function cleanupZeroHealthUnits(state: GameState, reason?: string): void {
 
 function buildShuffledDeck(
   owner: PlayerId,
-  startUid: number
+  startUid: number,
+  customDeck?: string[]
 ): { deck: CardInstance[]; nextUid: number } {
   let uid = startUid;
-  const list = DEFAULT_DECK_LIST.slice(0, GAME_CONSTANTS.MAX_DECK_SIZE);
+  const sourceList =
+    customDeck && customDeck.length >= GAME_CONSTANTS.MIN_DECK_SIZE
+      ? customDeck
+      : DEFAULT_DECK_LIST;
+  const list = sourceList.slice(0, GAME_CONSTANTS.MAX_DECK_SIZE);
   const instances: CardInstance[] = list.map((cardId) => {
     const instance: CardInstance = {
       instanceId: `${owner}_c_${uid}`,
@@ -143,6 +148,8 @@ export interface CreateGameOptions {
   firstPlayer: PlayerId;
   humanUltimateId: string;
   aiUltimateId: string;
+  humanDeck?: string[];
+  aiDeck?: string[];
   humanName?: string;
   aiName?: string;
 }
@@ -152,14 +159,16 @@ export function createInitialGameState(options: CreateGameOptions): GameState {
     firstPlayer,
     humanUltimateId,
     aiUltimateId,
+    humanDeck,
+    aiDeck,
     humanName = "Comandante",
     aiName = "IA Táctica",
   } = options;
 
   const secondPlayer = getOpponent(firstPlayer);
 
-  const humanDeckBuild = buildShuffledDeck("human", 1);
-  const aiDeckBuild = buildShuffledDeck("ai", humanDeckBuild.nextUid);
+  const humanDeckBuild = buildShuffledDeck("human", 1, humanDeck);
+  const aiDeckBuild = buildShuffledDeck("ai", humanDeckBuild.nextUid, aiDeck);
 
   const humanHand = humanDeckBuild.deck.splice(
     0,
@@ -214,12 +223,15 @@ export function createInitialGameState(options: CreateGameOptions): GameState {
       volcanoApplied: false,
       nextLane: 0,
       activeLane: null,
+      laneStep: "FIRST",
+      pendingRetaliationDeath: false,
     },
     conjurationPause: null,
     winner: null,
     winReason: null,
     logs: [],
     handLimitNotices: [],
+    conjureTriggers: [],
     nextUid: aiDeckBuild.nextUid + 1,
   };
 
@@ -352,8 +364,16 @@ export function getValidDropTargets(
   }
   if (targetType === "ENEMY_UNIT" || targetType === "ANY_UNIT") {
     for (let i = 0; i < GAME_CONSTANTS.BOARD_COLUMNS; i++) {
-      if (state.board[opponent][i] !== null) {
-        slots.push({ owner: opponent, lane: i as LaneIndex });
+      const enemy = state.board[opponent][i];
+      if (enemy !== null) {
+        const effAtk = getEffectiveAttack(state, enemy);
+        const meetsMax =
+          def.targetMaxAttack === undefined || effAtk <= def.targetMaxAttack;
+        const meetsMin =
+          def.targetMinAttack === undefined || effAtk >= def.targetMinAttack;
+        if (meetsMax && meetsMin) {
+          slots.push({ owner: opponent, lane: i as LaneIndex });
+        }
       }
     }
   }
@@ -522,15 +542,18 @@ function applyUnitDamage(
   lane: LaneIndex,
   rawAmount: number,
   sourceText: string,
-  tone: LogTone = "combat"
+  tone: LogTone = "combat",
+  deferDeath = false
 ): { dealt: number; died: boolean } {
   const unit = state.board[owner][lane];
   if (!unit || rawAmount <= 0) return { dealt: 0, died: false };
 
-  if (unit.immuneThisTurn) {
+  // La invulnerabilidad solo protege contra ataques de unidades enemigas ("combat"),
+  // NO bloquea daño de trucos ("trick") ni de entornos ("volcano").
+  if (unit.immuneThisTurn && tone === "combat") {
     addLog(
       state,
-      `${sourceText}: ${unit.name} es inmune al daño este turno.`,
+      `${sourceText}: ${unit.name} es invulnerable a ataques este turno.`,
       "info"
     );
     return { dealt: 0, died: false };
@@ -548,6 +571,14 @@ function applyUnitDamage(
 
   unit.health -= finalDamage;
   if (getEffectiveHealth(state, unit) <= 0) {
+    if (deferDeath) {
+      addLog(
+        state,
+        `${sourceText}: ${unit.name} recibe ${finalDamage} daño (0 HP) y responderá antes de caer.`,
+        tone
+      );
+      return { dealt: finalDamage, died: false };
+    }
     state.board[owner][lane] = null;
     addLog(
       state,
@@ -661,6 +692,7 @@ function summonUnitInLane(
     immuneThisTurn: false,
     onHealGainHealth: def.onHealGainHealth ?? 0,
     onHeroDamageDraw: def.onHeroDamageDraw ?? 0,
+    onHeroDamageConjure: def.onHeroDamageConjure ?? 0,
     lakeHealCount: 0,
   };
   state.board[owner][lane] = unit;
@@ -699,6 +731,19 @@ function performDirectHeroAttack(
         `${attacker.name} hace daño al rival: ${state.players[attacker.owner].name} roba ${attacker.onHeroDamageDraw} carta.`,
         "trick"
       );
+    }
+  }
+
+  if (dealt && attacker.onHeroDamageConjure > 0 && state.phase !== "GAME_OVER") {
+    conjureCards(state, attacker.owner, attacker.onHeroDamageConjure, "ANY");
+    state.conjureTriggers.push({
+      id: allocUid(state, "conj_trig"),
+      playerId: attacker.owner,
+      lane: attacker.lane,
+      cardId: attacker.cardId,
+    });
+    if (state.conjureTriggers.length > 10) {
+      state.conjureTriggers.shift();
     }
   }
 }
@@ -795,6 +840,9 @@ function executeCardEffect(
         `${unit.name} (Col. ${target.lane + 1}) obtiene +${effect.attack}/+${effect.health} (${getEffectiveAttack(state, unit)}/${getEffectiveHealth(state, unit)}).`,
         "trick"
       );
+      if (effect.health > 0) {
+        notifyHealEvent(state, 1);
+      }
       break;
     }
 
@@ -843,6 +891,20 @@ function executeCardEffect(
         effect.amount,
         `Despliegue (Col. ${target.lane + 1})`,
         "combat"
+      );
+      break;
+    }
+
+    case "DESTROY_TARGET_UNIT": {
+      if (target?.owner === undefined || target.lane === undefined) break;
+      const victim = state.board[target.owner][target.lane];
+      if (!victim) break;
+      // Destrucción directa: ignora Protección e Inmunidad (invulnerabilidad)
+      state.board[target.owner][target.lane] = null;
+      addLog(
+        state,
+        `Destrucción: ${victim.name} (Col. ${target.lane + 1}) es destruido.`,
+        "trick"
       );
       break;
     }
@@ -1000,17 +1062,25 @@ function executeCardEffect(
       const bounced = state.board[target.owner][target.lane];
       if (!bounced) break;
       state.board[target.owner][target.lane] = null;
-      const targetDeck = state.players[target.owner].deck;
-      const insertAt = Math.floor(Math.random() * (targetDeck.length + 1));
-      targetDeck.splice(insertAt, 0, {
-        instanceId: allocUid(state, `${target.owner}_b`),
-        cardId: bounced.cardId,
-      });
-      addLog(
-        state,
-        `Trampolín rebota a ${bounced.name} (Col. ${target.lane + 1}) de vuelta al mazo de ${state.players[target.owner].name}.`,
-        "trick"
-      );
+      const targetPlayer = state.players[target.owner];
+      if (targetPlayer.hand.length >= GAME_CONSTANTS.MAX_HAND_SIZE) {
+        recordHandLimit(state, target.owner);
+        addLog(
+          state,
+          `Trampolín rebota a ${bounced.name} (Col. ${target.lane + 1}), pero ${targetPlayer.name} tiene la mano llena (8/8).`,
+          "trick"
+        );
+      } else {
+        targetPlayer.hand.push({
+          instanceId: allocUid(state, `${target.owner}_b`),
+          cardId: bounced.cardId,
+        });
+        addLog(
+          state,
+          `Trampolín rebota a ${bounced.name} (Col. ${target.lane + 1}) de vuelta a la mano de ${targetPlayer.name}.`,
+          "trick"
+        );
+      }
       break;
     }
 
@@ -1316,6 +1386,8 @@ export function passPhase(state: GameState, playerId: PlayerId): GameState {
       volcanoApplied: false,
       nextLane: 0,
       activeLane: null,
+      laneStep: "FIRST",
+      pendingRetaliationDeath: false,
     };
     addLog(next, "Inicia Combate (Col. 1 → Col. 5).", "combat");
   }
@@ -1405,40 +1477,79 @@ export function stepCombat(state: GameState): GameState {
   }
 
   // Paso 2: Combate columna por columna (Col. 1 → Col. 5)
+  // Quien tuvo 2 fases (firstPlayer) ataca primero en cada línea; secondPlayer responde
+  // (incluso si cayó a 0 HP por el golpe inicial de firstPlayer en esa línea).
   while (next.combat.nextLane < GAME_CONSTANTS.BOARD_COLUMNS) {
     const lane = next.combat.nextLane as LaneIndex;
-    next.combat.nextLane = lane + 1;
     next.combat.activeLane = lane;
 
     const unitFirst = next.board[next.firstPlayer][lane];
     const unitSecond = next.board[next.secondPlayer][lane];
 
     if (!unitFirst && !unitSecond) {
+      next.combat.nextLane = lane + 1;
+      next.combat.laneStep = "FIRST";
+      next.combat.pendingRetaliationDeath = false;
       continue;
     }
 
     if (unitFirst && unitSecond) {
-      const atkFirst = unitFirst.frozen
-        ? 0
-        : getEffectiveAttack(next, unitFirst);
+      // Subpaso 1: Ataca el aliado de firstPlayer (quien tuvo 2 fases)
+      if (next.combat.laneStep === "FIRST") {
+        if (unitFirst.frozen) {
+          addLog(
+            next,
+            `Col. ${lane + 1}: ${unitFirst.name} está congelado y no ataca.`,
+            "lake"
+          );
+        } else {
+          const atkFirst = getEffectiveAttack(next, unitFirst);
+          if (atkFirst > 0) {
+            applyUnitDamage(
+              next,
+              next.secondPlayer,
+              lane,
+              atkFirst,
+              `Col. ${lane + 1} (${unitFirst.name})`,
+              "combat",
+              !unitSecond.frozen
+            );
+          }
+        }
+
+        const survivingSecond = next.board[next.secondPlayer][lane];
+        const secondCanRespond =
+          Boolean(survivingSecond) &&
+          !survivingSecond!.frozen &&
+          getEffectiveAttack(next, survivingSecond!) > 0;
+
+        if (!survivingSecond || !secondCanRespond) {
+          if (survivingSecond?.frozen) {
+            addLog(
+              next,
+              `Col. ${lane + 1}: ${survivingSecond.name} está congelado y no responde.`,
+              "lake"
+            );
+          }
+          if (survivingSecond && getEffectiveHealth(next, survivingSecond) <= 0) {
+            next.board[next.secondPlayer][lane] = null;
+          }
+          next.combat.nextLane = lane + 1;
+          next.combat.laneStep = "FIRST";
+          next.combat.pendingRetaliationDeath = false;
+        } else {
+          // Permanece en la misma línea para que secondPlayer responda (aunque esté en 0 HP)
+          next.combat.laneStep = "SECOND";
+          next.combat.pendingRetaliationDeath =
+            getEffectiveHealth(next, survivingSecond) <= 0;
+        }
+        return next;
+      }
+
+      // Subpaso 2: Responde el aliado de secondPlayer
       const atkSecond = unitSecond.frozen
         ? 0
         : getEffectiveAttack(next, unitSecond);
-
-      if (unitFirst.frozen) {
-        addLog(
-          next,
-          `Col. ${lane + 1}: ${unitFirst.name} está congelado y no ataca.`,
-          "lake"
-        );
-      }
-      if (unitSecond.frozen) {
-        addLog(
-          next,
-          `Col. ${lane + 1}: ${unitSecond.name} está congelado y no ataca.`,
-          "lake"
-        );
-      }
 
       if (atkSecond > 0) {
         applyUnitDamage(
@@ -1446,24 +1557,34 @@ export function stepCombat(state: GameState): GameState {
           next.firstPlayer,
           lane,
           atkSecond,
-          `Col. ${lane + 1} (${unitSecond.name})`,
+          `Col. ${lane + 1} (Respuesta de ${unitSecond.name})`,
           "combat"
         );
       }
-      if (atkFirst > 0) {
-        applyUnitDamage(
+
+      if (
+        next.combat.pendingRetaliationDeath ||
+        getEffectiveHealth(next, unitSecond) <= 0
+      ) {
+        next.board[next.secondPlayer][lane] = null;
+        addLog(
           next,
-          next.secondPlayer,
-          lane,
-          atkFirst,
-          `Col. ${lane + 1} (${unitFirst.name})`,
+          `Col. ${lane + 1}: ${unitSecond.name} cae K.O. tras responder.`,
           "combat"
         );
       }
+
+      next.combat.nextLane = lane + 1;
+      next.combat.laneStep = "FIRST";
+      next.combat.pendingRetaliationDeath = false;
       return next;
     }
 
+    // Solo hay unidad de firstPlayer: ataque directo al héroe rival
     if (unitFirst && !unitSecond) {
+      next.combat.nextLane = lane + 1;
+      next.combat.laneStep = "FIRST";
+      next.combat.pendingRetaliationDeath = false;
       if (unitFirst.frozen) {
         addLog(
           next,
@@ -1482,7 +1603,11 @@ export function stepCombat(state: GameState): GameState {
       return next;
     }
 
+    // Solo hay unidad de secondPlayer: ataque directo al héroe de firstPlayer
     if (!unitFirst && unitSecond) {
+      next.combat.nextLane = lane + 1;
+      next.combat.laneStep = "FIRST";
+      next.combat.pendingRetaliationDeath = false;
       if (unitSecond.frozen) {
         addLog(
           next,
@@ -1554,6 +1679,8 @@ export function stepCombat(state: GameState): GameState {
     volcanoApplied: false,
     nextLane: 0,
     activeLane: null,
+    laneStep: "FIRST",
+    pendingRetaliationDeath: false,
   };
 
   addLog(
@@ -1641,6 +1768,8 @@ export function resolveConjuration(
     next.phase = pause.resumePhase;
     if (pause.resumePhase === "COMBAT" && pause.resumeCombatLane !== undefined) {
       next.combat.nextLane = pause.resumeCombatLane;
+      next.combat.laneStep = "FIRST";
+      next.combat.pendingRetaliationDeath = false;
     }
   }
 

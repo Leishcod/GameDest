@@ -10,27 +10,29 @@ import {
 } from "@/game/types";
 import { Shield, Snowflake } from "lucide-react";
 import { CharacterSprite, SpriteAnimState } from "./CharacterSprite";
+import { FormattedDescription } from "./FormattedDescription";
 import {
   AttackDiamondBadge,
   EnergySquareBadge,
   HealthHeartBadge,
 } from "./StatBadges";
 import { TrickArtwork } from "./TrickArtwork";
-
-const PROJECTILE_COLOR: Record<CardAccent, string> = {
-  amber: "from-amber-300 via-orange-500 to-transparent shadow-[0_0_16px_rgba(249,115,22,0.9)]",
-  crimson: "from-rose-300 via-rose-500 to-transparent shadow-[0_0_16px_rgba(244,63,94,0.9)]",
-  cyan: "from-cyan-200 via-sky-400 to-transparent shadow-[0_0_16px_rgba(56,189,248,0.9)]",
-  emerald: "from-emerald-200 via-emerald-400 to-transparent shadow-[0_0_16px_rgba(16,185,129,0.9)]",
-  violet: "from-fuchsia-200 via-[#a855f7] to-transparent shadow-[0_0_16px_rgba(168,85,247,0.9)]",
-  slate: "from-white via-cyan-300 to-transparent shadow-[0_0_14px_rgba(56,189,248,0.8)]",
-};
+import { UnitProjectile } from "./UnitProjectile";
 
 const FLOATING_UNITS = new Set([
   "flyer",
   "drone_token",
   "bastion_orbital",
   "taxer",
+]);
+
+const ANIM_LANZAR_UNITS = new Set([
+  "forjador",
+  "taxer",
+  "estratega",
+  "medico_calmante",
+  "coloso_magma",
+  "titanium",
 ]);
 
 const ACCENT_STYLES: Record<
@@ -178,6 +180,7 @@ interface BoardUnitCardProps {
   isDying?: boolean;
   isBouncing?: boolean;
   isDashIn?: boolean;
+  conjureStage?: "returning" | "jumping" | "shouting" | null;
   onInspect?: () => void;
 }
 
@@ -193,6 +196,7 @@ export function BoardUnitCard({
   isDying = false,
   isBouncing = false,
   isDashIn = false,
+  conjureStage = null,
   onInspect,
 }: BoardUnitCardProps) {
   const shownAttack = effectiveAttack ?? unit.attack;
@@ -203,23 +207,51 @@ export function BoardUnitCard({
   const isHealthBuffed = shownHealth > unit.health;
 
   const isFloater = FLOATING_UNITS.has(unit.cardId);
+  const usesStraightJump =
+    unit.cardId === "marseo" || unit.cardId === "asesin";
+  const usesLaserRecoil = unit.cardId === "bastion_orbital";
+  const usesAnimLanzar = ANIM_LANZAR_UNITS.has(unit.cardId);
 
-  const outerAnimClass = isBouncing
+  // La animación de movimiento se aplica SOLO al sprite, nunca a las stats (que quedan fijas)
+  const spriteMotionClass = isBouncing
     ? "animate-trampoline-launch pointer-events-none"
     : isDying
       ? "animate-unit-death pointer-events-none"
-      : attackDirection === "up"
-        ? "animate-attack-up"
-        : attackDirection === "down"
-          ? "animate-attack-down"
-          : isDashIn
-            ? "animate-dash-in"
-            : damagePopup
-              ? "animate-hit-shake"
-              : "animate-card-deploy";
+      : conjureStage === "jumping"
+        ? "animate-taxer-conjure-jump"
+        : conjureStage === "shouting"
+          ? "animate-taxer-conjure-tilt"
+          : attackDirection
+            ? usesLaserRecoil
+              ? attackDirection === "up"
+                ? "animate-recoil-down"
+                : "animate-recoil-up"
+              : usesStraightJump
+                ? attackDirection === "up"
+                  ? "animate-jump-straight-up"
+                  : "animate-jump-straight-down"
+                : usesAnimLanzar
+                  ? attackDirection === "up"
+                    ? "animate-lanzar-tilt"
+                    : "animate-lanzar-tilt-right"
+                  : attackDirection === "up"
+                    ? "animate-attack-up"
+                    : "animate-attack-down"
+            : isDashIn
+              ? "animate-dash-in"
+              : damagePopup
+                ? "animate-hit-shake"
+                : isDeploying
+                  ? "animate-card-deploy"
+                  : "";
 
   const idleClass =
-    unit.frozen || isDying || isBouncing || isDeploying || attackDirection
+    unit.frozen ||
+    isDying ||
+    isBouncing ||
+    isDeploying ||
+    attackDirection ||
+    conjureStage
       ? ""
       : isFloater
         ? "animate-unit-float"
@@ -227,11 +259,17 @@ export function BoardUnitCard({
 
   const spriteState: SpriteAnimState = isDying
     ? "dead"
-    : attackDirection
-      ? "attacking"
-      : isDeploying
+    : conjureStage === "shouting"
+      ? "conjure"
+      : conjureStage === "jumping"
         ? "deploy"
-        : "idle";
+        : conjureStage === "returning" || attackDirection
+          ? "attacking"
+          : isDeploying
+            ? "deploy"
+            : "idle";
+
+  const isTaxer = unit.cardId === "taxer";
 
   return (
     <div
@@ -241,18 +279,31 @@ export function BoardUnitCard({
           onInspect();
         }
       }}
-      className={`relative flex h-full w-full max-w-[132px] cursor-pointer flex-col items-center justify-end pb-1 select-none ${outerAnimClass}`}
+      className={`relative flex h-full w-full max-w-[132px] cursor-pointer flex-col items-center justify-end pb-1 select-none ${
+        isDying || isBouncing ? "pointer-events-none" : ""
+      }`}
     >
-      {/* Proyectil / ráfaga de energía lanzada al atacar (sin rotate-180 para que baje bien) */}
+      {/* Proyectil personalizado por personaje */}
       {attackDirection && (
+        <UnitProjectile
+          cardId={unit.cardId}
+          accentColor={unit.accentColor}
+          direction={attackDirection}
+        />
+      )}
+
+      {/* Carta dorada regresando a la mano de Taxer antes de saltar gritando "O" */}
+      {conjureStage === "returning" && isTaxer && (
         <div
-          className={`pointer-events-none absolute z-30 h-9 w-3.5 rounded-full ${
-            attackDirection === "up"
-              ? `top-4 bg-gradient-to-b animate-projectile-up ${PROJECTILE_COLOR[unit.accentColor]}`
-              : `bottom-4 bg-gradient-to-t animate-projectile-down ${PROJECTILE_COLOR[unit.accentColor]}`
+          className={`pointer-events-none absolute z-30 flex h-8 w-6 items-center justify-center rounded-[4px] border-2 border-[#0b0916] bg-[#fbbf24] shadow-[0_0_18px_rgba(251,191,36,0.95)] ${
+            unit.owner === "human"
+              ? "top-6 animate-taxer-return-up"
+              : "bottom-6 animate-taxer-return-down"
           }`}
           aria-hidden="true"
-        />
+        >
+          <div className="h-2.5 w-2.5 rounded-full bg-[#fef08a]" />
+        </div>
       )}
 
       {/* Partículas de desintegración tras caer al suelo */}
@@ -323,18 +374,22 @@ export function BoardUnitCard({
         />
       )}
 
-      {/* Personaje libre con movimiento continuo */}
+      {/* Personaje libre con movimiento continuo (solo el sprite se anima, las stats quedan fijas) */}
       <div
-        style={{ animationDelay: `${unit.lane * 260}ms` }}
-        className={`relative z-10 flex flex-1 items-center justify-center ${idleClass}`}
+        className={`relative z-10 flex flex-1 items-center justify-center ${spriteMotionClass}`}
       >
-        <CharacterSprite
-          cardId={unit.cardId}
-          animState={spriteState}
-          className={`h-[104px] w-[104px] drop-shadow-[0_10px_14px_rgba(0,0,0,0.75)] transition-transform duration-150 hover:scale-105 ${
-            unit.frozen ? "brightness-110 saturate-75" : ""
-          }`}
-        />
+        <div
+          style={{ animationDelay: `${unit.lane * 260}ms` }}
+          className={`flex items-center justify-center ${idleClass}`}
+        >
+          <CharacterSprite
+            cardId={unit.cardId}
+            animState={spriteState}
+            className={`h-[104px] w-[104px] drop-shadow-[0_10px_14px_rgba(0,0,0,0.75)] transition-transform duration-150 hover:scale-105 ${
+              unit.frozen ? "brightness-110 saturate-75" : ""
+            }`}
+          />
+        </div>
       </div>
 
       {/* Sombra ovalada en el suelo del carril */}
@@ -353,7 +408,7 @@ export function BoardUnitCard({
             }
           />
           <HealthHeartBadge
-            value={shownHealth}
+            value={Math.max(0, shownHealth)}
             highlight={isDamaged ? "debuff" : isHealthBuffed ? "buff" : "normal"}
           />
         </div>
@@ -387,7 +442,7 @@ export function SpecialCardPreview({
           {card.name}
         </h3>
         <p className="mt-1.5 text-sm leading-relaxed text-slate-200">
-          {card.description}
+          <FormattedDescription text={card.description} />
         </p>
       </div>
     </div>

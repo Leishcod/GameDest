@@ -32,12 +32,34 @@ export function TrickArtwork({
       case "adrenalina":
         return (
           <g>
-            <circle cx="50" cy="56" r="34" fill="#f59e0b" opacity="0.2" />
-            <rect x="40" y="14" width="20" height="11" rx="3" fill="#fde68a" stroke={ink} strokeWidth="3.2" />
-            <path d="M35 25 H65 L78 64 C80 78 68 88 50 88 C32 88 20 78 22 64 Z" fill="#f59e0b" stroke={ink} strokeWidth="3.5" />
-            <path d="M30 56 H70 L74 68 C74 77 63 83 50 83 C37 83 26 77 26 68 Z" fill="#fef08a" />
-            <circle cx="43" cy="65" r="4.5" fill="#ffffff" />
-            <circle cx="58" cy="73" r="3.2" fill="#ffffff" />
+            <circle cx="50" cy="50" r="34" fill="#f59e0b" opacity="0.2" />
+            {/* Frasco rectangular tipo píldora lleno al 90% de líquido dorado brillante, girado 45° a la derecha */}
+            <g transform="rotate(45 50 50)">
+              {/* Tapón superior */}
+              <rect x="42" y="10" width="16" height="8" rx="3" fill="#94a3b8" stroke={ink} strokeWidth="2.8" />
+              {/* Cuerpo del frasco tipo píldora */}
+              <rect x="33" y="17" width="34" height="68" rx="17" fill="#1e1b2e" stroke={ink} strokeWidth="3.4" />
+              {/* Líquido dorado brillante al 90% */}
+              <path
+                d="M36 25 H64 V68 C64 76 58 82 50 82 C42 82 36 76 36 68 Z"
+                fill="#f59e0b"
+              />
+              <path
+                d="M36 25 H64 V31 H36 Z"
+                fill="#fef08a"
+                opacity="0.95"
+              />
+              <path
+                d="M40 34 H58 V67 C58 72 54.5 76 50 76 C45.5 76 40 72 40 67 Z"
+                fill="#fde047"
+                opacity="0.7"
+              />
+              {/* Brillo del vidrio + burbujas doradas */}
+              <rect x="39" y="23" width="4.5" height="46" rx="2.2" fill="#ffffff" opacity="0.55" />
+              <circle cx="54" cy="46" r="3.4" fill="#ffffff" opacity="0.85" />
+              <circle cx="48" cy="60" r="2.6" fill="#ffffff" opacity="0.8" />
+              <circle cx="56" cy="68" r="2" fill="#ffffff" opacity="0.75" />
+            </g>
           </g>
         );
 
@@ -72,12 +94,31 @@ export function TrickArtwork({
 
       case "meteoro":
         return (
-          <g>
-            <path d="M88 12 L38 48 L58 68 L94 20 Z" fill="#fb923c" opacity="0.9" />
-            <path d="M78 16 L46 46 L58 58 L84 24 Z" fill="#fde047" />
-            <circle cx="42" cy="64" r="24" fill="#dc2626" stroke={ink} strokeWidth="3.5" />
-            <circle cx="36" cy="58" r="8" fill="#f97316" />
-            <circle cx="50" cy="72" r="5.5" fill="#fbbf24" />
+          <g transform="rotate(45 50 50)">
+            {/* Envoltura de llamas exteriores 100% simétrica alrededor del eje x=50 */}
+            <path
+              d="M50 8 C54 20 57 26 60 22 C63 18 65 20 66 28 C72 40 76 52 76 63 C76 78 64.5 89 50 89 C35.5 89 24 78 24 63 C24 52 28 40 34 28 C35 20 37 18 40 22 C43 26 46 20 50 8 Z"
+              fill="#f97316"
+              stroke="#fde047"
+              strokeWidth="2.8"
+              strokeLinejoin="round"
+            />
+            {/* Llama interior brillante simétrica */}
+            <path
+              d="M50 18 C54 30 60 36 66 48 C69 54 70 58 70 63 C70 74.5 61 83 50 83 C39 83 30 74.5 30 63 C30 58 31 54 34 48 C40 36 46 30 50 18 Z"
+              fill="#fbbf24"
+            />
+            {/* Estelas de fuego simétricas */}
+            <line x1="50" y1="24" x2="50" y2="44" stroke="#fef08a" strokeWidth="3.2" strokeLinecap="round" />
+            <line x1="40" y1="32" x2="42" y2="47" stroke="#ea580c" strokeWidth="2.8" strokeLinecap="round" opacity="0.85" />
+            <line x1="60" y1="32" x2="58" y2="47" stroke="#ea580c" strokeWidth="2.8" strokeLinecap="round" opacity="0.85" />
+            {/* Bola de meteoro roja centrada */}
+            <circle cx="50" cy="63" r="18" fill="#dc2626" stroke={ink} strokeWidth="3.2" />
+            <circle cx="50" cy="63" r="14.5" fill="none" stroke="#f97316" strokeWidth="2" opacity="0.55" />
+            {/* Cráteres equilibrados */}
+            <circle cx="44" cy="58" r="5.5" fill="#f97316" />
+            <circle cx="57" cy="67" r="4" fill="#fde047" />
+            <circle cx="45" cy="70" r="2.6" fill="#991b1b" />
           </g>
         );
 
@@ -105,10 +146,113 @@ export function TrickArtwork({
       case "furtivador":
         return (
           <g>
-            <circle cx="36" cy="58" r="20" fill="#94a3b8" stroke={ink} strokeWidth="3" />
-            <circle cx="64" cy="56" r="18" fill="#cbd5e1" stroke={ink} strokeWidth="3" />
-            <circle cx="50" cy="42" r="22" fill="#e2e8f0" stroke={ink} strokeWidth="3" />
-            <path d="M22 80 H78 M66 70 L78 80 L66 90" fill="none" stroke="#c084fc" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Nube de humo con borde externo continuo, sin bordes internos ni flecha */}
+            <path
+              d="M27 72 C17 72 11 64 13 55 C14 47 21 42 29 42 C32 30 43 23 55 25 C66 26 74 34 75 44 C83 45 89 52 88 60 C87 68 80 72 72 72 Z"
+              fill="#cbd5e1"
+              stroke={ink}
+              strokeWidth="3.6"
+              strokeLinejoin="round"
+            />
+            {/* Sombreado suave interno sin bordes */}
+            <path
+              d="M32 45 C35 35 45 29 55 31 C63 32 69 38 70 46 C77 47 82 52 81 58 C80 63 76 66 70 66 H30 C23 66 19 61 20 55 C21 49 26 45 32 45 Z"
+              fill="#e2e8f0"
+              opacity="0.75"
+            />
+            <ellipse cx="46" cy="39" rx="11" ry="6" fill="#ffffff" opacity="0.65" />
+          </g>
+        );
+
+      case "mordida":
+        return (
+          <g>
+            {/* Mandíbula metálica dentada (inspirada en tu diseño) */}
+            <circle cx="52" cy="52" r="34" fill="#94a3b8" opacity="0.16" />
+            {/* Mandíbula superior metálica */}
+            <path
+              d="M14 58 L58 18 L72 34 L63 40 L58 34 L50 45 L44 39 L38 50 L31 44 L25 55 Z"
+              fill="#cbd5e1"
+              stroke={ink}
+              strokeWidth="3.2"
+              strokeLinejoin="round"
+            />
+            <path d="M22 52 L57 22 L62 28 L30 50 Z" fill="#f8fafc" opacity="0.65" />
+            {/* Mandíbula inferior metálica */}
+            <path
+              d="M14 60 L28 56 L36 48 L43 57 L52 47 L60 56 L69 44 L76 52 L88 76 Z"
+              fill="#94a3b8"
+              stroke={ink}
+              strokeWidth="3.2"
+              strokeLinejoin="round"
+            />
+            <path d="M24 62 L82 73 L74 58 L34 59 Z" fill="#64748b" opacity="0.55" />
+            {/* Remache de bisagra */}
+            <circle cx="16" cy="59" r="4.5" fill="#475569" stroke={ink} strokeWidth="2.4" />
+            <circle cx="16" cy="59" r="1.6" fill="#e2e8f0" />
+          </g>
+        );
+
+      case "cohete_fantastico":
+        return (
+          <g transform="rotate(24 50 50)">
+            {/* Llama propulsora naranja-amarilla */}
+            <path
+              d="M36 69 L32 88 L40 83 L46 94 L52 85 L59 93 L64 82 L68 87 L64 69 Z"
+              fill="#f97316"
+              stroke={ink}
+              strokeWidth="2.8"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M41 70 L39 82 L46 79 L50 88 L55 79 L61 82 L59 70 Z"
+              fill="#fde047"
+            />
+            {/* Aletas laterales amarillas */}
+            <path
+              d="M31 50 C20 56 15 66 15 76 C22 71 27 67 33 66 Z"
+              fill="#facc15"
+              stroke={ink}
+              strokeWidth="3"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M69 50 C80 56 85 66 85 76 C78 71 73 67 67 66 Z"
+              fill="#facc15"
+              stroke={ink}
+              strokeWidth="3"
+              strokeLinejoin="round"
+            />
+            {/* Cuerpo del cohete (base roja + cabina blanca con arcos amarillos + punta amarilla con banda roja) */}
+            <path
+              d="M50 8 C64 14 70 28 70 46 L68 70 C62 73 38 73 32 70 L30 46 C30 28 36 14 50 8 Z"
+              fill="#ef4444"
+              stroke={ink}
+              strokeWidth="3.2"
+              strokeLinejoin="round"
+            />
+            {/* Ventana panorámica blanca de la cabina */}
+            <path
+              d="M33 41 C33 27 40 16 50 12 C60 16 67 27 67 41 C61 44 39 44 33 41 Z"
+              fill="#f8fafc"
+              stroke={ink}
+              strokeWidth="2.6"
+            />
+            {/* Estructura amarilla de la cabina (barra central y marcos laterales) */}
+            <rect x="46.5" y="18" width="7" height="25" fill="#facc15" stroke={ink} strokeWidth="2.2" />
+            <path d="M33 41 C33 30 37 21 43 16 L46 20 C41 24 38 32 38 41 Z" fill="#facc15" stroke={ink} strokeWidth="2" />
+            <path d="M67 41 C67 30 63 21 57 16 L54 20 C59 24 62 32 62 41 Z" fill="#facc15" stroke={ink} strokeWidth="2" />
+            {/* Banda roja superior y punta amarilla */}
+            <path d="M38 19 C43 22 57 22 62 19 C59 14 55 11 50 9 C45 11 41 14 38 19 Z" fill="#ef4444" stroke={ink} strokeWidth="2.4" />
+            <path d="M43 13 C46 15 54 15 57 13 C55 10 52.5 8.5 50 8 C47.5 8.5 45 10 43 13 Z" fill="#fde047" stroke={ink} strokeWidth="2.2" />
+            {/* Aleta frontal central amarilla */}
+            <path
+              d="M50 51 C54 57 54 67 50 77 C46 67 46 57 50 51 Z"
+              fill="#facc15"
+              stroke={ink}
+              strokeWidth="2.8"
+              strokeLinejoin="round"
+            />
           </g>
         );
 
@@ -205,16 +349,17 @@ export function TrickArtwork({
       case "ult_juicio":
         return (
           <g>
-            {/* Martillo de juicio (mazo judicial épico) */}
-            <circle cx="50" cy="50" r="36" fill="#8b5cf6" opacity="0.22" />
-            <g transform="rotate(-32 50 50)">
-              {/* Mango */}
-              <rect x="45" y="42" width="10" height="46" rx="4" fill="#b45309" stroke={ink} strokeWidth="3" />
-              {/* Cabeza del martillo */}
-              <rect x="20" y="18" width="60" height="26" rx="6" fill="#c084fc" stroke={ink} strokeWidth="3.4" />
-              <rect x="16" y="15" width="11" height="32" rx="4" fill="#fbbf24" stroke={ink} strokeWidth="2.8" />
-              <rect x="73" y="15" width="11" height="32" rx="4" fill="#fbbf24" stroke={ink} strokeWidth="2.8" />
-              <rect x="34" y="24" width="32" height="5" rx="2.5" fill="#f5d0fe" opacity="0.7" />
+            {/* Martillo dorado de juicio */}
+            <circle cx="50" cy="50" r="36" fill="#f59e0b" opacity="0.22" />
+            <g transform="rotate(-24 50 50)">
+              {/* Mango dorado oscuro */}
+              <rect x="45" y="42" width="10" height="46" rx="4" fill="#d97706" stroke={ink} strokeWidth="3" />
+              <rect x="47.5" y="45" width="3" height="38" rx="1.5" fill="#fde047" opacity="0.6" />
+              {/* Cabeza del martillo toda dorada */}
+              <rect x="20" y="18" width="60" height="26" rx="6" fill="#fbbf24" stroke={ink} strokeWidth="3.4" />
+              <rect x="15" y="14" width="12" height="34" rx="4" fill="#f59e0b" stroke={ink} strokeWidth="2.8" />
+              <rect x="73" y="14" width="12" height="34" rx="4" fill="#f59e0b" stroke={ink} strokeWidth="2.8" />
+              <rect x="30" y="23" width="40" height="6" rx="3" fill="#fef08a" opacity="0.9" />
             </g>
           </g>
         );

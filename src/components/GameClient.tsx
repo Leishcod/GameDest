@@ -6,6 +6,7 @@ import { GAME_CONSTANTS } from "@/game/constants";
 import {
   applyGameAction,
   createInitialGameState,
+  getEffectiveAttack,
   getOpponent,
   getValidDropTargets,
   isLaneEnvironment,
@@ -44,6 +45,8 @@ interface MatchConfig {
   firstPlayer: PlayerId;
   humanUltimateId: string;
   aiUltimateId: string;
+  humanDeck?: string[];
+  aiDeck?: string[];
 }
 
 const PHASE_STEPS: Array<{ id: TurnPhase; label: string }> = [
@@ -86,6 +89,9 @@ export function GameClient() {
   const [bonusAttackSlots, setBonusAttackSlots] = useState<
     Record<string, "up" | "down">
   >({});
+  const [conjuringUnits, setConjuringUnits] = useState<
+    Record<string, "returning" | "jumping" | "shouting">
+  >({});
   const [damagePopups, setDamagePopups] = useState<Record<string, number>>({});
   const [activeVfx, setActiveVfx] = useState<ActiveTrickVfx[]>([]);
   const [drawBatch, setDrawBatch] = useState<DrawAnimBatch | null>(null);
@@ -94,6 +100,8 @@ export function GameClient() {
   const vfxIdRef = useRef(1);
   const drawBatchIdRef = useRef(1);
   const seenLimitIdsRef = useRef<Set<string>>(new Set());
+  const seenConjureTriggerIdsRef = useRef<Set<string>>(new Set());
+  const pendingDrawDelayMsRef = useRef<number>(0);
   const prevHandIdsRef = useRef<{ human: Set<string>; ai: Set<string> } | null>(
     null
   );
@@ -140,23 +148,36 @@ export function GameClient() {
             return c;
           });
         }, 680);
-      } else if (
-        def.id === "medico_calmante" &&
-        isLaneEnvironment(currentState, lane)
-      ) {
-        const heals: Array<Omit<ActiveTrickVfx, "id">> = [
-          { cardId: "heal_wave", owner: action.playerId, lane },
-        ];
-        currentState.board[action.playerId].forEach((u, idx) => {
-          if (u) {
-            heals.push({
-              cardId: "heal_wave",
-              owner: action.playerId,
-              lane: idx as LaneIndex,
-            });
-          }
-        });
-        spawnVfx(heals, 750);
+      } else if (def.id === "yeti") {
+        // Rectángulo celeste vertical con copos pequeños recorriendo la línea hacia el enemigo
+        spawnVfx(
+          [{ cardId: "yeti_frost_beam", owner: action.playerId, lane }],
+          860
+        );
+      } else if (def.id === "medico_calmante") {
+        // Paso 1: levanta la esfera y emite pulso verde sobre Médic
+        spawnVfx(
+          [{ cardId: "medic_orb_pulse", owner: action.playerId, lane }],
+          460
+        );
+        // Paso 2: si entró en un Entorno, tras el pulso de la esfera el pulso verde aparece desde el centro de Médic y cada aliado
+        if (isLaneEnvironment(currentState, lane)) {
+          const heals: Array<Omit<ActiveTrickVfx, "id">> = [
+            { cardId: "heal_wave", owner: action.playerId, lane },
+          ];
+          currentState.board[action.playerId].forEach((u, idx) => {
+            if (u) {
+              heals.push({
+                cardId: "heal_wave",
+                owner: action.playerId,
+                lane: idx as LaneIndex,
+              });
+            }
+          });
+          setTimeout(() => {
+            spawnVfx(heals, 820);
+          }, 420);
+        }
       }
       return;
     }
@@ -171,16 +192,18 @@ export function GameClient() {
         def.id === "ult_cataclismo" ||
         def.id === "ult_protocolo" ||
         def.id === "ult_invierno" ||
-        def.id === "ult_infinito"
+        def.id === "ult_infinito" ||
+        def.id === "apoyo_tactical_reserve"
       ) {
+        if (def.id === "apoyo_tactical_reserve") {
+          pendingDrawDelayMsRef.current = 1000;
+        }
         spawnVfx([{ cardId: def.id }], 1050);
       } else if (def.id === "meteoro" && t?.lane !== undefined) {
-        const lanes = [t.lane - 1, t.lane, t.lane + 1].filter(
-          (l): l is LaneIndex => l >= 0 && l < GAME_CONSTANTS.BOARD_COLUMNS
-        );
+        // Solo cae UN meteoro en la línea indicada y su onda expansiva nace y se agranda desde ahí
         spawnVfx(
-          lanes.map((l) => ({ cardId: "meteoro", owner: opponent, lane: l })),
-          800
+          [{ cardId: "meteoro", owner: opponent, lane: t.lane }],
+          880
         );
       } else if (
         def.id === "trampolin" &&
@@ -412,29 +435,112 @@ export function GameClient() {
       }
     }
 
-    if (
+    // Revisar disparos de conjuración de Taxer (carta regresa → salta gritando "O" → aparece carta)
+    const newTaxerKeys: string[] = [];
+    for (const trig of state.conjureTriggers) {
+      if (!seenConjureTriggerIdsRef.current.has(trig.id)) {
+        seenConjureTriggerIdsRef.current.add(trig.id);
+        if (trig.cardId === "taxer") {
+          newTaxerKeys.push(`${trig.playerId}_${trig.lane}`);
+        }
+      }
+    }
+
+    const hasDrawOrLimit =
       drawnHuman.length > 0 ||
       drawnAiCount > 0 ||
       humanHandFull ||
-      aiHandFull
-    ) {
-      const id = drawBatchIdRef.current++;
-      setDrawBatch({
-        id,
-        human: drawnHuman,
-        aiCount: drawnAiCount,
-        humanHandFull,
-        aiHandFull,
-      });
+      aiHandFull;
+
+    if (newTaxerKeys.length > 0) {
       const count = Math.max(
         drawnHuman.length + (humanHandFull ? 1 : 0),
-        drawnAiCount + (aiHandFull ? 1 : 0)
+        drawnAiCount + (aiHandFull ? 1 : 0),
+        1
       );
-      const duration = 1280 + count * 120;
-      const t = setTimeout(() => {
-        setDrawBatch((prev) => (prev?.id === id ? null : prev));
-      }, duration);
-      return () => clearTimeout(t);
+      const drawDuration = 1280 + count * 120;
+
+      // Paso 1 (0ms → 320ms): la carta dorada regresa a la mano de Taxer
+      setConjuringUnits((prev) => {
+        const next = { ...prev };
+        for (const k of newTaxerKeys) next[k] = "returning";
+        return next;
+      });
+
+      // Paso 2 (320ms → 570ms): Taxer da un salto
+      setTimeout(() => {
+        setConjuringUnits((prev) => {
+          const next = { ...prev };
+          for (const k of newTaxerKeys) next[k] = "jumping";
+          return next;
+        });
+      }, 320);
+
+      // Paso 3 (570ms): se inclina 30° a la izquierda y emite su grito en "O" amarilla,
+      // disparando la animación de conjuración de la carta
+      setTimeout(() => {
+        setConjuringUnits((prev) => {
+          const next = { ...prev };
+          for (const k of newTaxerKeys) next[k] = "shouting";
+          return next;
+        });
+
+        if (hasDrawOrLimit) {
+          const id = drawBatchIdRef.current++;
+          setDrawBatch({
+            id,
+            human: drawnHuman,
+            aiCount: drawnAiCount,
+            humanHandFull,
+            aiHandFull,
+          });
+          setTimeout(() => {
+            setDrawBatch((prev) => (prev?.id === id ? null : prev));
+          }, drawDuration);
+        }
+      }, 570);
+
+      // Paso 4 (al terminar de conjurarse la carta): cierra la boca y vuelve a posición normal
+      // Nota: no se cancela en el cleanup de [state] para que el siguiente paso de combate nunca deje la boca abierta
+      setTimeout(() => {
+        setConjuringUnits((prev) => {
+          const copy = { ...prev };
+          for (const k of newTaxerKeys) delete copy[k];
+          return copy;
+        });
+      }, 570 + drawDuration);
+
+      return;
+    }
+
+    if (hasDrawOrLimit) {
+      const delayMs = pendingDrawDelayMsRef.current;
+      pendingDrawDelayMsRef.current = 0;
+
+      const triggerBatch = () => {
+        const id = drawBatchIdRef.current++;
+        setDrawBatch({
+          id,
+          human: drawnHuman,
+          aiCount: drawnAiCount,
+          humanHandFull,
+          aiHandFull,
+        });
+        const count = Math.max(
+          drawnHuman.length + (humanHandFull ? 1 : 0),
+          drawnAiCount + (aiHandFull ? 1 : 0)
+        );
+        const duration = 1280 + count * 120;
+        setTimeout(() => {
+          setDrawBatch((prev) => (prev?.id === id ? null : prev));
+        }, duration);
+      };
+
+      if (delayMs > 0) {
+        setTimeout(triggerBatch, delayMs);
+      } else {
+        triggerBatch();
+      }
     }
   }, [state]);
 
@@ -481,11 +587,13 @@ export function GameClient() {
       const timer = setTimeout(() => {
         const action = chooseNextAIAction(state);
         if (action && action.type === "RESOLVE_CONJURATION") {
+          let isAiJuicioImpact = false;
           if (action.choice.action === "CAST_ULTIMATE") {
             const ultId = state.conjurationPause?.ultimateCardId;
             if (ultId === "ult_juicio") {
               const targetLane = state.board.human.findIndex((u) => u !== null);
               if (targetLane >= 0) {
+                isAiJuicioImpact = true;
                 spawnVfx(
                   [
                     {
@@ -494,14 +602,26 @@ export function GameClient() {
                       lane: targetLane as LaneIndex,
                     },
                   ],
-                  900
+                  920
                 );
               }
             } else if (ultId) {
               spawnVfx([{ cardId: ultId }], 1050);
             }
+          } else if (action.choice.action === "CAST_SUPPORT") {
+            const supId = state.conjurationPause?.supportCardId;
+            if (supId === "apoyo_tactical_reserve") {
+              pendingDrawDelayMsRef.current = 1000;
+              spawnVfx([{ cardId: supId }], 1050);
+            }
           }
-          setState((prev) => (prev ? applyGameAction(prev, action) : prev));
+          if (isAiJuicioImpact) {
+            setTimeout(() => {
+              setState((prev) => (prev ? applyGameAction(prev, action) : prev));
+            }, 380);
+          } else {
+            setState((prev) => (prev ? applyGameAction(prev, action) : prev));
+          }
         }
       }, 1000);
       return () => clearTimeout(timer);
@@ -522,9 +642,16 @@ export function GameClient() {
   }, [state]);
 
   // Combate lento línea por línea (Col. 1 → Col. 5) con animación de embestida
+  // Si se roban o conjuran cartas en medio del combate (o Taxer está conjurando),
+  // el combate se detiene hasta que las cartas terminen de llegar a la mano.
   useEffect(() => {
     if (!state) return;
-    if (state.phase !== "COMBAT" || state.conjurationPause !== null) {
+    if (
+      state.phase !== "COMBAT" ||
+      state.conjurationPause !== null ||
+      drawBatch !== null ||
+      Object.keys(conjuringUnits).length > 0
+    ) {
       setCombatAnim(null);
       return;
     }
@@ -556,14 +683,51 @@ export function GameClient() {
       const lane = nextActiveLane;
       const humanUnit = state.board.human[lane];
       const aiUnit = state.board.ai[lane];
+      const bothPresent = Boolean(humanUnit && aiUnit);
 
-      // Pausa breve antes de embestir en la línea, luego anima ataque y resuelve daño
+      // En choque de 2 unidades: primero ataca firstPlayer (quien tuvo 2 fases),
+      // luego responde secondPlayer (aunque haya quedado en 0 HP).
+      // Unidades con 0 de daño efectivo (o congeladas) NO hacen animación de ataque.
+      const canUnitAttack = (
+        unit: BoardUnit | null,
+        vsUnit: boolean
+      ): boolean => {
+        if (!unit || unit.frozen) return false;
+        const effAtk = getEffectiveAttack(state, unit);
+        const totalAtk = vsUnit
+          ? effAtk
+          : effAtk + (unit.focus > 0 ? unit.focus : 0);
+        return totalAtk > 0;
+      };
+
+      let humanAttacking = false;
+      let aiAttacking = false;
+
+      if (bothPresent) {
+        const attackerId =
+          state.combat.laneStep === "FIRST"
+            ? state.firstPlayer
+            : state.secondPlayer;
+        if (attackerId === "human") {
+          humanAttacking = canUnitAttack(humanUnit, true);
+        } else {
+          aiAttacking = canUnitAttack(aiUnit, true);
+        }
+      } else {
+        humanAttacking = canUnitAttack(humanUnit, false);
+        aiAttacking = canUnitAttack(aiUnit, false);
+      }
+
+      const preDelay =
+        bothPresent && state.combat.laneStep === "SECOND" ? 260 : 460;
+      const animDuration = humanAttacking || aiAttacking ? 620 : 280;
+
       let resolveTimer: ReturnType<typeof setTimeout> | null = null;
       const lungeTimer = setTimeout(() => {
         setCombatAnim({
           lane,
-          humanAttacking: Boolean(humanUnit && !humanUnit.frozen),
-          aiAttacking: Boolean(aiUnit && !aiUnit.frozen),
+          humanAttacking,
+          aiAttacking,
         });
 
         resolveTimer = setTimeout(() => {
@@ -571,8 +735,8 @@ export function GameClient() {
           setState((prev) =>
             prev ? applyGameAction(prev, { type: "STEP_COMBAT" }) : prev
           );
-        }, 650);
-      }, 500);
+        }, animDuration);
+      }, preDelay);
 
       return () => {
         clearTimeout(lungeTimer);
@@ -589,7 +753,7 @@ export function GameClient() {
     }, 650);
 
     return () => clearTimeout(endTimer);
-  }, [state]);
+  }, [state, drawBatch, conjuringUnits]);
 
   if (!state) {
     return <StartScreen onStartGame={handleStartGame} />;
@@ -622,13 +786,31 @@ export function GameClient() {
       instanceId,
       target,
     };
+    const playedCard = state?.players.human.hand.find(
+      (c) => c.instanceId === instanceId
+    );
+    const isJuicio = playedCard?.cardId === "ult_juicio";
+    const isMordida = playedCard?.cardId === "mordida";
+    const isCohete = playedCard?.cardId === "cohete_fantastico";
+
     if (state) {
       triggerPlayVisuals(state, action);
     }
 
-    setState((prev) => (prev ? applyGameAction(prev, action) : prev));
     setDraggedCardId(null);
     setPendingMove(null);
+
+    // En Juicio, Mordida y Cohete Fantástico, el enemigo muere justo en el impacto
+    if ((isJuicio || isMordida || isCohete) && target?.lane !== undefined) {
+      setTimeout(
+        () => {
+          setState((prev) => (prev ? applyGameAction(prev, action) : prev));
+        },
+        isMordida ? 320 : isCohete ? 360 : 380
+      );
+    } else {
+      setState((prev) => (prev ? applyGameAction(prev, action) : prev));
+    }
   };
 
   const handleSelectMoveDestination = (destLane: LaneIndex) => {
@@ -667,27 +849,50 @@ export function GameClient() {
       }
     }
 
+    let isJuicioImpact = false;
     if (choice.action === "CAST_ULTIMATE") {
       if (ultId === "ult_juicio" && choice.targetLane !== undefined) {
+        isJuicioImpact = true;
         spawnVfx(
           [{ cardId: "ult_juicio", owner: "ai", lane: choice.targetLane }],
-          900
+          920
         );
       } else if (ultId !== "ult_juicio") {
         spawnVfx([{ cardId: ultId }], 1050);
       }
+    } else if (choice.action === "CAST_SUPPORT") {
+      const supId = state.conjurationPause.supportCardId;
+      if (supId === "apoyo_tactical_reserve") {
+        pendingDrawDelayMsRef.current = 1000;
+        spawnVfx([{ cardId: supId }], 1050);
+      }
     }
 
     setPendingJuicioConjuration(false);
-    setState((prev) =>
-      prev
-        ? applyGameAction(prev, {
-            type: "RESOLVE_CONJURATION",
-            playerId: "human",
-            choice,
-          })
-        : prev
-    );
+    if (isJuicioImpact) {
+      // Espera 380ms hasta el impacto del martillo dorado para destruir al enemigo y robar la carta
+      setTimeout(() => {
+        setState((prev) =>
+          prev
+            ? applyGameAction(prev, {
+                type: "RESOLVE_CONJURATION",
+                playerId: "human",
+                choice,
+              })
+            : prev
+        );
+      }, 380);
+    } else {
+      setState((prev) =>
+        prev
+          ? applyGameAction(prev, {
+              type: "RESOLVE_CONJURATION",
+              playerId: "human",
+              choice,
+            })
+          : prev
+      );
+    }
   };
 
   const handleSelectJuicioTarget = (lane: LaneIndex) => {
@@ -808,6 +1013,7 @@ export function GameClient() {
             deployingUnits={deployingUnits}
             dashedUnits={dashedUnits}
             bonusAttackSlots={bonusAttackSlots}
+            conjuringUnits={conjuringUnits}
             damagePopups={damagePopups}
             activeVfx={activeVfx}
             drawBatch={drawBatch}

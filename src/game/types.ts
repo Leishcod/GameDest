@@ -51,6 +51,7 @@ export type CardEffect =
   | { kind: "BUFF_ALL_ALLIES"; attack: number; health: number }
   | { kind: "DAMAGE_OPPOSING_UNIT"; amount: number }
   | { kind: "DESTROY_STRONGEST_ENEMY_UNIT" }
+  | { kind: "DESTROY_TARGET_UNIT" }
   | { kind: "SUMMON_TOKENS"; cardId: string; count: number }
   // Efectos de personajes
   | { kind: "HEAL_TEAM_IF_IN_ENVIRONMENT"; amount: number }
@@ -90,10 +91,14 @@ export interface CardDefinition {
   accentColor: CardAccent;
   imageUrl?: string;
   targetType?: TrickTargetType;
+  /** Límites de daño efectivo del objetivo (ej. Mordida ≤ 4, Cohete Fantástico ≥ 4) */
+  targetMaxAttack?: number;
+  targetMinAttack?: number;
   protection?: number;
   focus?: number;
   onHealGainHealth?: number;
   onHeroDamageDraw?: number;
+  onHeroDamageConjure?: number;
   onPlayEffect?: CardEffect;
   trickEffects?: CardEffect[];
   environmentConfig?: {
@@ -130,6 +135,7 @@ export interface BoardUnit {
   immuneThisTurn: boolean;
   onHealGainHealth: number;
   onHeroDamageDraw: number;
+  onHeroDamageConjure: number;
   lakeHealCount: number;
 }
 
@@ -157,6 +163,10 @@ export interface CombatProgress {
   volcanoApplied: boolean;
   nextLane: number;
   activeLane: LaneIndex | null;
+  /** En choque de 2 unidades: "FIRST" (ataca quien tuvo 2 fases) → "SECOND" (responde el rival) */
+  laneStep: "FIRST" | "SECOND";
+  /** Si el defensor cayó a ≤0 HP por el golpe inicial, responde igual y muere al terminar su ataque */
+  pendingRetaliationDeath?: boolean;
 }
 
 export interface PlayerState {
@@ -216,6 +226,13 @@ export interface GameState {
   logs: GameLogEntry[];
   /** Avisos recientes cuando un jugador intenta robar/conjurar con 8 cartas en mano */
   handLimitNotices: Array<{ id: string; playerId: PlayerId }>;
+  /** Disparadores recientes de conjuración por habilidad de unidad (ej. Taxer) */
+  conjureTriggers: Array<{
+    id: string;
+    playerId: PlayerId;
+    lane: LaneIndex;
+    cardId: string;
+  }>;
   nextUid: number;
 }
 

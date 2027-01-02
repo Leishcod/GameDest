@@ -18,10 +18,28 @@ export function SlotTrickVfx({ cardId }: { cardId: string }) {
   switch (cardId) {
     case "chispa_precisa":
       return (
-        <div className="animate-vfx-pop pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
-          <svg viewBox="0 0 100 100" className="h-24 w-24 drop-shadow-[0_0_12px_#38bdf8]">
-            <path d="M18 30 L42 42 L32 54 L62 66 L50 78 L82 88" fill="none" stroke="#38bdf8" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M78 18 L52 38 L66 48 L36 68 L22 82" fill="none" stroke="#fde047" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+        <div className="pointer-events-none absolute -top-6 inset-x-0 bottom-0 z-40 flex items-center justify-center">
+          {/* Rayos dibujándose progresivamente de arriba hacia abajo */}
+          <svg viewBox="0 0 100 120" className="h-32 w-28 drop-shadow-[0_0_14px_#38bdf8]">
+            <path
+              d="M36 4 L52 34 L34 52 L58 82 L44 114"
+              fill="none"
+              stroke="#38bdf8"
+              strokeWidth="5.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="animate-bolt-draw"
+            />
+            <path
+              d="M68 8 L48 40 L64 58 L38 88 L52 114"
+              fill="none"
+              stroke="#fde047"
+              strokeWidth="4.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              style={{ animationDelay: "70ms" }}
+              className="animate-bolt-draw"
+            />
           </svg>
         </div>
       );
@@ -29,13 +47,9 @@ export function SlotTrickVfx({ cardId }: { cardId: string }) {
     case "adrenalina":
       return (
         <div className="animate-vfx-pop pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
-          <svg viewBox="0 0 100 100" className="h-24 w-24 drop-shadow-[0_0_16px_#fbbf24]">
-            <rect x="40" y="16" width="20" height="10" rx="3" fill="#fde68a" stroke="#0b0916" strokeWidth="3" />
-            <path d="M36 26 H64 L76 62 C78 76 68 86 50 86 C32 86 22 76 24 62 Z" fill="#f59e0b" stroke="#0b0916" strokeWidth="3.2" />
-            <path d="M32 56 H68 L72 68 C72 76 62 82 50 82 C38 82 28 76 28 68 Z" fill="#fef08a" />
-            <circle cx="44" cy="64" r="4" fill="#ffffff" />
-            <circle cx="58" cy="72" r="3" fill="#ffffff" />
-          </svg>
+          <div className="h-24 w-24 drop-shadow-[0_0_18px_#fbbf24]">
+            <TrickArtwork cardId="adrenalina" className="h-full w-full" />
+          </div>
         </div>
       );
 
@@ -48,8 +62,14 @@ export function SlotTrickVfx({ cardId }: { cardId: string }) {
 
     case "descarga":
       return (
-        <div className="animate-lightning-drop pointer-events-none absolute -top-10 inset-x-0 bottom-0 z-40 flex items-center justify-center">
-          <svg viewBox="0 0 80 140" className="h-36 w-24 drop-shadow-[0_0_18px_#fde047]">
+        <div className="pointer-events-none absolute -top-10 inset-x-0 bottom-0 z-40 flex items-center justify-center">
+          {/* Pulso amarillo del mismo color al llegar el rayo a su punto bajo */}
+          <div className="animate-descarga-pulse absolute bottom-3 h-24 w-24 rounded-full bg-yellow-400/50 ring-4 ring-yellow-300 shadow-[0_0_34px_#fde047]" />
+          {/* Rayo dibujándose de arriba hacia abajo */}
+          <svg
+            viewBox="0 0 80 140"
+            className="animate-lightning-draw-down relative h-36 w-24 drop-shadow-[0_0_18px_#fde047]"
+          >
             <polygon
               points="46,0 16,66 38,66 24,140 66,54 42,54"
               fill="#fde047"
@@ -62,20 +82,13 @@ export function SlotTrickVfx({ cardId }: { cardId: string }) {
 
     case "meteoro":
       return (
-        <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
-          {/* Onda expansiva naranja-roja al explotar el meteoro */}
-          <div className="animate-meteor-wave absolute h-24 w-24 rounded-full bg-orange-500/55 ring-4 ring-red-500 shadow-[0_0_36px_#f97316]" />
-          {/* Meteoro cayendo */}
-          <svg
-            viewBox="0 0 110 110"
-            className="animate-meteor-fall relative h-28 w-28 drop-shadow-[0_0_20px_#f97316]"
-          >
-            <path d="M88 12 L40 48 L62 70 L98 22 Z" fill="#fb923c" opacity="0.85" />
-            <path d="M78 16 L46 46 L60 60 L88 26 Z" fill="#fde047" />
-            <circle cx="44" cy="66" r="24" fill="#dc2626" stroke="#0b0916" strokeWidth="3.5" />
-            <circle cx="38" cy="60" r="9" fill="#f97316" />
-            <circle cx="52" cy="74" r="6" fill="#fbbf24" />
-          </svg>
+        <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center overflow-visible">
+          {/* Una sola onda expansiva naranja-roja que nace donde cae el meteoro y se agranda hacia los costados */}
+          <div className="animate-meteor-splash absolute h-28 w-28 rounded-full bg-orange-500/45 ring-4 ring-red-500 shadow-[0_0_48px_#f97316]" />
+          {/* Un solo meteoro envuelto en llamas cayendo exactamente en el objetivo */}
+          <div className="animate-meteor-fall relative h-28 w-28 drop-shadow-[0_0_22px_#f97316]">
+            <TrickArtwork cardId="meteoro" className="h-full w-full" />
+          </div>
         </div>
       );
 
@@ -114,23 +127,70 @@ export function SlotTrickVfx({ cardId }: { cardId: string }) {
         </div>
       );
 
+    case "mordida":
+      return (
+        <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
+          <div className="animate-descarga-pulse absolute h-20 w-20 rounded-full bg-slate-200/50 ring-4 ring-slate-300 shadow-[0_0_28px_#e2e8f0]" />
+          <svg viewBox="0 0 100 100" className="relative h-28 w-28 drop-shadow-[0_0_16px_rgba(226,232,240,0.85)]">
+            <g className="animate-jaw-top">
+              <path
+                d="M14 58 L58 18 L72 34 L63 40 L58 34 L50 45 L44 39 L38 50 L31 44 L25 55 Z"
+                fill="#cbd5e1"
+                stroke="#0b0916"
+                strokeWidth="3.2"
+                strokeLinejoin="round"
+              />
+              <path d="M22 52 L57 22 L62 28 L30 50 Z" fill="#f8fafc" opacity="0.7" />
+            </g>
+            <g className="animate-jaw-bottom">
+              <path
+                d="M14 60 L28 56 L36 48 L43 57 L52 47 L60 56 L69 44 L76 52 L88 76 Z"
+                fill="#94a3b8"
+                stroke="#0b0916"
+                strokeWidth="3.2"
+                strokeLinejoin="round"
+              />
+            </g>
+          </svg>
+        </div>
+      );
+
+    case "cohete_fantastico":
+      return (
+        <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
+          {/* Explosión naranja-roja al impactar el cohete */}
+          <div className="animate-descarga-pulse absolute h-28 w-28 rounded-full bg-orange-500/60 ring-4 ring-yellow-300 shadow-[0_0_44px_#f97316]" />
+          <div className="animate-rocket-strike relative h-28 w-28 drop-shadow-[0_0_18px_#f97316]">
+            <TrickArtwork cardId="cohete_fantastico" className="h-full w-full" />
+          </div>
+        </div>
+      );
+
     case "ult_juicio":
       return (
         <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
-          <div className="animate-meteor-wave absolute h-24 w-24 rounded-full bg-purple-500/45 ring-4 ring-purple-300 shadow-[0_0_32px_#c084fc]" />
+          {/* Onda dorada al clavar el martillo */}
+          <div className="animate-descarga-pulse absolute h-24 w-24 rounded-full bg-amber-400/50 ring-4 ring-yellow-300 shadow-[0_0_38px_#fbbf24]" />
           <div className="animate-gavel-slam relative h-28 w-28">
             <TrickArtwork
               cardId="ult_juicio"
-              className="h-full w-full drop-shadow-[0_0_18px_#c084fc]"
+              className="h-full w-full drop-shadow-[0_0_20px_#fbbf24]"
             />
           </div>
+        </div>
+      );
+
+    case "medic_orb_pulse":
+      return (
+        <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
+          <div className="animate-green-pulse h-20 w-20 rounded-full bg-emerald-400/45 ring-4 ring-emerald-300 shadow-[0_0_32px_#34d399]" />
         </div>
       );
 
     case "heal_wave":
       return (
         <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
-          <div className="animate-green-pulse h-24 w-24 rounded-full bg-cyan-400/45 ring-4 ring-cyan-300 shadow-[0_0_28px_#22d3ee]" />
+          <div className="animate-green-pulse h-24 w-24 rounded-full bg-emerald-400/45 ring-4 ring-emerald-300 shadow-[0_0_32px_#34d399]" />
         </div>
       );
 
@@ -149,6 +209,50 @@ const SNOW_PARTICLES = [
   { tx: "-75px", ty: "-95px", delay: "110ms" },
   { tx: "80px", ty: "90px", delay: "40ms" },
 ];
+
+const YETI_MINI_FLAKES = [
+  { top: "18%", left: "26%", fx: "-18px", fy: "-14px", delay: "80ms" },
+  { top: "28%", left: "66%", fx: "20px", fy: "-10px", delay: "140ms" },
+  { top: "46%", left: "34%", fx: "-22px", fy: "6px", delay: "180ms" },
+  { top: "58%", left: "64%", fx: "18px", fy: "12px", delay: "220ms" },
+  { top: "74%", left: "30%", fx: "-14px", fy: "-12px", delay: "120ms" },
+  { top: "82%", left: "62%", fx: "16px", fy: "-8px", delay: "260ms" },
+];
+
+/** Rectángulo celeste vertical con copos pequeños al desplegar a Yeti */
+export function LaneFrostBeamVfx({ direction }: { direction: "up" | "down" }) {
+  return (
+    <div
+      className="pointer-events-none absolute inset-x-1.5 inset-y-2 z-30 overflow-hidden rounded-xl"
+      aria-hidden="true"
+    >
+      <div
+        className={`h-full w-full rounded-xl border-x border-cyan-200/60 bg-gradient-to-t from-sky-400/45 via-cyan-300/35 to-sky-200/45 shadow-[inset_0_0_24px_rgba(125,211,252,0.55)] ${
+          direction === "up"
+            ? "animate-yeti-frost-up"
+            : "animate-yeti-frost-down"
+        }`}
+      />
+      {YETI_MINI_FLAKES.map((f, i) => (
+        <div
+          key={i}
+          style={
+            {
+              top: f.top,
+              left: f.left,
+              "--fx": f.fx,
+              "--fy": f.fy,
+              animationDelay: f.delay,
+            } as React.CSSProperties
+          }
+          className="animate-mini-flake absolute h-6 w-6"
+        >
+          <TrickArtwork cardId="ult_invierno" className="h-full w-full" />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 /** VFX globales sobre todo el tablero (Sobrecarga y Ultimates globales) */
 export function CenterBoardTrickVfx({ cardId }: { cardId: string }) {
@@ -177,6 +281,13 @@ export function CenterBoardTrickVfx({ cardId }: { cardId: string }) {
               className="h-full w-full drop-shadow-[0_0_24px_#f43f5e]"
             />
           </div>
+        </div>
+      );
+
+    case "medic_map_heal":
+      return (
+        <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center overflow-hidden rounded-2xl">
+          <div className="animate-map-pulse absolute h-44 w-44 rounded-full bg-emerald-400/35 ring-8 ring-emerald-300/85 shadow-[0_0_70px_#34d399]" />
         </div>
       );
 
@@ -250,6 +361,43 @@ export function CenterBoardTrickVfx({ cardId }: { cardId: string }) {
           </svg>
         </div>
       );
+
+    case "apoyo_tactical_reserve": {
+      // 3 rayitos de energía con efecto de levantamiento: 1º centro, 2º derecha, 3º izquierda (total ~1s)
+      const bolts = [
+        { key: "center", offsetClass: "translate-x-0", delay: "0ms", size: "h-20 w-20" },
+        { key: "right", offsetClass: "translate-x-[74px]", delay: "200ms", size: "h-16 w-16" },
+        { key: "left", offsetClass: "-translate-x-[74px]", delay: "400ms", size: "h-16 w-16" },
+      ];
+      return (
+        <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center overflow-hidden rounded-2xl">
+          <div className="animate-map-pulse absolute h-32 w-32 rounded-full bg-amber-400/20 ring-4 ring-yellow-400/50 shadow-[0_0_50px_rgba(250,204,21,0.55)]" />
+          {bolts.map((b) => (
+            <div key={b.key} className={`absolute ${b.offsetClass}`}>
+              <svg
+                viewBox="0 0 64 64"
+                style={{ animationDelay: b.delay }}
+                className={`animate-energy-bolt-rise ${b.size} drop-shadow-[0_0_16px_rgba(250,204,21,0.95)]`}
+              >
+                <polygon
+                  points="36,6 12,35 30,35 26,58 52,27 34,27"
+                  fill="#ca8a04"
+                  fillOpacity="0.6"
+                  stroke="#facc15"
+                  strokeWidth="4.5"
+                  strokeLinejoin="round"
+                />
+                <polygon
+                  points="35,12 18,33 32,33 29,51 46,29 33,29"
+                  fill="#fef08a"
+                  fillOpacity="0.45"
+                />
+              </svg>
+            </div>
+          ))}
+        </div>
+      );
+    }
 
     default:
       return null;

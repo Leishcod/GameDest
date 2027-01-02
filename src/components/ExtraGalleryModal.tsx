@@ -3,15 +3,20 @@
 import { CARD_CATALOG } from "@/game/cards";
 import { BoardUnit, CardDefinition } from "@/game/types";
 import { Crosshair, Play, Shield, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BoardUnitCard, HandCard } from "./CardView";
 import { EnvironmentBackdrop } from "./EnvironmentBackdrop";
+import { FormattedDescription } from "./FormattedDescription";
 import {
   AttackDiamondBadge,
   EnergySquareBadge,
   HealthHeartBadge,
 } from "./StatBadges";
-import { CenterBoardTrickVfx, SlotTrickVfx } from "./TrickVfx";
+import {
+  CenterBoardTrickVfx,
+  LaneFrostBeamVfx,
+  SlotTrickVfx,
+} from "./TrickVfx";
 
 type GalleryTab =
   | "PERSONAJE"
@@ -33,6 +38,7 @@ type PreviewAnimMode =
   | "deploy"
   | "attack_up"
   | "attack_down"
+  | "conjure"
   | "hit"
   | "dead";
 
@@ -42,6 +48,7 @@ const CENTER_VFX_IDS = new Set([
   "ult_protocolo",
   "ult_invierno",
   "ult_infinito",
+  "apoyo_tactical_reserve",
 ]);
 
 function makePreviewUnit(def: CardDefinition): BoardUnit {
@@ -62,6 +69,7 @@ function makePreviewUnit(def: CardDefinition): BoardUnit {
     immuneThisTurn: false,
     onHealGainHealth: def.onHealGainHealth ?? 0,
     onHeroDamageDraw: def.onHeroDamageDraw ?? 0,
+    onHeroDamageConjure: def.onHeroDamageConjure ?? 0,
     lakeHealCount: 0,
   };
 }
@@ -74,8 +82,20 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
   const [tab, setTab] = useState<GalleryTab>("PERSONAJE");
   const [selectedId, setSelectedId] = useState<string>("pollo");
   const [animMode, setAnimMode] = useState<PreviewAnimMode>("idle");
+  const [conjureStage, setConjureStage] = useState<
+    "returning" | "jumping" | "shouting" | null
+  >(null);
   const [animKey, setAnimKey] = useState(0);
   const [trickPlaying, setTrickPlaying] = useState(false);
+  const [juicioHit, setJuicioHit] = useState(false);
+  const timersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
+
+  const clearPreviewTimers = () => {
+    for (const t of timersRef.current) clearTimeout(t);
+    timersRef.current = [];
+  };
+
+  useEffect(() => clearPreviewTimers, []);
 
   const allCards = useMemo(() => Object.values(CARD_CATALOG), []);
 
@@ -96,9 +116,12 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
 
   useEffect(() => {
     if (filteredCards.length > 0) {
+      clearPreviewTimers();
       setSelectedId(filteredCards[0].id);
       setAnimMode("idle");
+      setConjureStage(null);
       setTrickPlaying(false);
+      setJuicioHit(false);
     }
   }, [tab, filteredCards]);
 
@@ -111,17 +134,53 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
   }, [onClose]);
 
   const triggerCharAnim = (mode: PreviewAnimMode) => {
+    clearPreviewTimers();
     setAnimMode(mode);
     setAnimKey((k) => k + 1);
+    if (mode === "conjure") {
+      setConjureStage("returning");
+      timersRef.current.push(
+        setTimeout(() => setConjureStage("jumping"), 320),
+        setTimeout(() => setConjureStage("shouting"), 570),
+        setTimeout(() => {
+          setConjureStage(null);
+          setAnimMode("idle");
+        }, 1870)
+      );
+    } else {
+      setConjureStage(null);
+    }
   };
 
   const triggerTrickAnim = () => {
-    setTrickPlaying(false);
+    clearPreviewTimers();
+    setJuicioHit(false);
+    setTrickPlaying(true);
     setAnimKey((k) => k + 1);
-    setTimeout(() => {
-      setTrickPlaying(true);
-      setTimeout(() => setTrickPlaying(false), 1100);
-    }, 20);
+
+    if (
+      selectedCard?.id === "ult_juicio" ||
+      selectedCard?.id === "mordida" ||
+      selectedCard?.id === "cohete_fantastico"
+    ) {
+      const impactMs =
+        selectedCard.id === "mordida"
+          ? 320
+          : selectedCard.id === "cohete_fantastico"
+            ? 360
+            : 380;
+      timersRef.current.push(
+        setTimeout(() => setJuicioHit(true), impactMs),
+        setTimeout(() => {
+          setTrickPlaying(false);
+          setJuicioHit(false);
+        }, 1350)
+      );
+    } else {
+      timersRef.current.push(
+        setTimeout(() => setTrickPlaying(false), 1150)
+      );
+    }
   };
 
   const dummyUnit = useMemo(() => makePreviewUnit(CARD_CATALOG.comando), []);
@@ -134,7 +193,7 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="cosmic-card animate-modal-pop flex max-h-[92vh] w-full max-w-6xl flex-col p-5"
+        className="cosmic-card animate-modal-pop flex h-[88vh] max-h-[760px] w-full max-w-6xl flex-col p-5"
       >
         {/* Cabecera */}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
@@ -179,9 +238,9 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
         </div>
 
         {/* Contenido: Grilla de cartas + Panel de inspección/animación */}
-        <div className="grid min-h-0 flex-1 gap-5 overflow-hidden lg:grid-cols-[1fr_370px]">
+        <div className="grid min-h-0 flex-1 gap-5 overflow-hidden lg:grid-cols-[minmax(0,1fr)_370px]">
           {/* Lista de cartas */}
-          <div className="flex flex-wrap content-start gap-3 overflow-y-auto pr-2 pt-2">
+          <div className="flex flex-wrap content-start gap-3 overflow-y-auto p-2">
             {filteredCards.map((card) => {
               const isSelected = selectedCard?.id === card.id;
               return (
@@ -199,9 +258,12 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
                     onDragStart={() => {}}
                     onDragEnd={() => {}}
                     onInspect={() => {
+                      clearPreviewTimers();
                       setSelectedId(card.id);
                       setAnimMode("idle");
+                      setConjureStage(null);
                       setTrickPlaying(false);
+                      setJuicioHit(false);
                     }}
                   />
                 </div>
@@ -254,8 +316,8 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
                 )}
 
                 {selectedCard.description.trim().length > 0 && (
-                  <p className="mt-3 rounded-xl border border-white/8 bg-white/[0.03] p-3.5 text-sm leading-relaxed text-slate-100">
-                    {selectedCard.description}
+                  <p className="mt-3 rounded-xl border border-white/8 bg-white/[0.03] p-3.5 text-sm leading-relaxed text-slate-200">
+                    <FormattedDescription text={selectedCard.description} />
                   </p>
                 )}
               </div>
@@ -291,33 +353,52 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
                 ) : (
                   <div className="relative flex h-56 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-[#080713]">
                     {selectedCard.type === "PERSONAJE" ? (
-                      <div key={animKey} className="h-40 w-32">
-                        <BoardUnitCard
-                          unit={makePreviewUnit(selectedCard)}
-                          isDeploying={animMode === "deploy"}
-                          attackDirection={
-                            animMode === "attack_up"
-                              ? "up"
-                              : animMode === "attack_down"
-                                ? "down"
-                                : null
-                          }
-                          damagePopup={animMode === "hit" ? 2 : null}
-                          isDying={animMode === "dead"}
-                        />
+                      <div key={animKey} className="relative flex h-full w-full items-center justify-center">
+                        {animMode === "deploy" && selectedCard.id === "yeti" && (
+                          <div className="pointer-events-none absolute inset-y-1 w-32">
+                            <LaneFrostBeamVfx direction="up" />
+                          </div>
+                        )}
+                        <div className="relative h-40 w-32">
+                          {animMode === "deploy" &&
+                            selectedCard.id === "medico_calmante" && (
+                              <SlotTrickVfx cardId="medic_orb_pulse" />
+                            )}
+                          <BoardUnitCard
+                            unit={makePreviewUnit(selectedCard)}
+                            isDeploying={animMode === "deploy"}
+                            conjureStage={conjureStage}
+                            attackDirection={
+                              animMode === "attack_up"
+                                ? "up"
+                                : animMode === "attack_down"
+                                  ? "down"
+                                  : null
+                            }
+                            damagePopup={animMode === "hit" ? 2 : null}
+                            isDying={animMode === "dead"}
+                          />
+                        </div>
                       </div>
                     ) : (
                       <div className="relative flex h-full w-full items-center justify-center">
                         {trickPlaying && CENTER_VFX_IDS.has(selectedCard.id) && (
-                          <CenterBoardTrickVfx cardId={selectedCard.id} />
+                          <CenterBoardTrickVfx
+                            key={`cvfx_${animKey}`}
+                            cardId={selectedCard.id}
+                          />
                         )}
                         {trickPlaying &&
                           !CENTER_VFX_IDS.has(selectedCard.id) && (
-                            <SlotTrickVfx cardId={selectedCard.id} />
+                            <SlotTrickVfx
+                              key={`svfx_${animKey}`}
+                              cardId={selectedCard.id}
+                            />
                           )}
                         <div key={animKey} className="h-36 w-32">
                           <BoardUnitCard
                             unit={dummyUnit}
+                            isDying={juicioHit}
                             isBouncing={
                               trickPlaying && selectedCard.id === "trampolin"
                             }
@@ -347,6 +428,11 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
                         ["attack_down", "Atacar ↓"],
                         ["hit", "Daño"],
                         ["dead", "Muerte K.O."],
+                        ...(selectedCard.id === "taxer"
+                          ? ([["conjure", "Conjurar"]] as Array<
+                              [PreviewAnimMode, string]
+                            >)
+                          : []),
                       ] as Array<[PreviewAnimMode, string]>
                     ).map(([mode, label]) => (
                       <button

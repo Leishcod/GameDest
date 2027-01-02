@@ -1,10 +1,16 @@
 "use client";
 
-import { ULTIMATE_OPTIONS } from "@/game/cards";
+import { DEFAULT_DECK_LIST, ULTIMATE_OPTIONS } from "@/game/cards";
+import {
+  loadSavedDecks,
+  SavedDecks,
+  saveDecksToStorage,
+} from "@/game/deckStorage";
 import { PlayerId } from "@/game/types";
-import { BookOpen, Play } from "lucide-react";
-import { useState } from "react";
+import { BookOpen, Layers, Play } from "lucide-react";
+import { useEffect, useState } from "react";
 import { SpecialCardPreview } from "./CardView";
+import { DeckBuilderModal } from "./DeckBuilderModal";
 import { DiceRoll } from "./DiceRoll";
 import { ExtraGalleryModal } from "./ExtraGalleryModal";
 
@@ -13,6 +19,8 @@ interface StartScreenProps {
     firstPlayer: PlayerId;
     humanUltimateId: string;
     aiUltimateId: string;
+    humanDeck: string[];
+    aiDeck: string[];
   }) => void;
 }
 
@@ -25,6 +33,20 @@ export function StartScreen({ onStartGame }: StartScreenProps) {
   const [aiRoll, setAiRoll] = useState<number | null>(null);
   const [winner, setWinner] = useState<PlayerId | null>(null);
   const [showExtra, setShowExtra] = useState(false);
+  const [showDecks, setShowDecks] = useState(false);
+  const [decks, setDecks] = useState<SavedDecks>(() => ({
+    human: [...DEFAULT_DECK_LIST],
+    ai: [...DEFAULT_DECK_LIST],
+  }));
+
+  useEffect(() => {
+    setDecks(loadSavedDecks());
+  }, []);
+
+  const handleSaveDecks = (next: SavedDecks) => {
+    setDecks(next);
+    saveDecksToStorage(next);
+  };
 
   const handleRollDice = () => {
     if (rolling) return;
@@ -60,20 +82,38 @@ export function StartScreen({ onStartGame }: StartScreenProps) {
       firstPlayer: winner,
       humanUltimateId: selectedUltimate,
       aiUltimateId: aiUltimate,
+      humanDeck: decks.human,
+      aiDeck: decks.ai,
     });
   };
 
   return (
     <div className="relative mx-auto flex min-h-screen max-w-4xl flex-col justify-center gap-5 px-4 py-8 sm:px-6">
-      {/* Botón EXTRA en la parte superior izquierda */}
-      <button
-        type="button"
-        onClick={() => setShowExtra(true)}
-        className="fixed left-4 top-4 z-30 inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#a29bfe]/35 bg-[#121024]/90 px-4 py-2 font-display text-xs font-extrabold uppercase tracking-wider text-slate-100 backdrop-blur-md transition-[border-color,background-color,transform] duration-150 hover:border-[#c084fc] hover:bg-[#1e1a3a] active:scale-[0.97]"
-      >
-        <BookOpen className="h-3.5 w-3.5 text-[#38bdf8]" />
-        Extra
-      </button>
+      {/* Botones EXTRA y MAZOS en la parte superior izquierda */}
+      <div className="fixed left-4 top-4 z-30 flex flex-col gap-2">
+        <button
+          type="button"
+          onClick={() => setShowExtra(true)}
+          className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#a29bfe]/35 bg-[#121024]/90 px-4 py-2 font-display text-xs font-extrabold uppercase tracking-wider text-slate-100 backdrop-blur-md transition-[border-color,background-color,transform] duration-150 hover:border-[#c084fc] hover:bg-[#1e1a3a] active:scale-[0.97]"
+        >
+          <BookOpen className="h-3.5 w-3.5 text-[#38bdf8]" />
+          Extra
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowDecks(true)}
+          className="inline-flex cursor-pointer items-center justify-between gap-2.5 rounded-xl border border-[#a29bfe]/35 bg-[#121024]/90 px-4 py-2 font-display text-xs font-extrabold uppercase tracking-wider text-slate-100 backdrop-blur-md transition-[border-color,background-color,transform] duration-150 hover:border-[#c084fc] hover:bg-[#1e1a3a] active:scale-[0.97]"
+        >
+          <span className="inline-flex items-center gap-2">
+            <Layers className="h-3.5 w-3.5 text-[#c084fc]" />
+            Mazos
+          </span>
+          <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-slate-300 tabular-nums">
+            {decks.human.length}
+          </span>
+        </button>
+      </div>
 
       {/* Título limpio */}
       <header className="text-center">
@@ -126,6 +166,13 @@ export function StartScreen({ onStartGame }: StartScreenProps) {
       </div>
 
       {showExtra && <ExtraGalleryModal onClose={() => setShowExtra(false)} />}
+      {showDecks && (
+        <DeckBuilderModal
+          initialDecks={decks}
+          onSave={handleSaveDecks}
+          onClose={() => setShowDecks(false)}
+        />
+      )}
     </div>
   );
 }

@@ -28,6 +28,7 @@ import { EnvironmentBackdrop } from "./EnvironmentBackdrop";
 import {
   ActiveTrickVfx,
   CenterBoardTrickVfx,
+  LaneFrostBeamVfx,
   SlotTrickVfx,
 } from "./TrickVfx";
 
@@ -59,6 +60,7 @@ interface BoardProps {
   deployingUnits: Record<string, boolean>;
   dashedUnits: Record<string, boolean>;
   bonusAttackSlots: Record<string, "up" | "down">;
+  conjuringUnits: Record<string, "returning" | "jumping" | "shouting">;
   damagePopups: Record<string, number>;
   activeVfx: ActiveTrickVfx[];
   drawBatch: DrawAnimBatch | null;
@@ -142,6 +144,7 @@ export function Board({
   deployingUnits,
   dashedUnits,
   bonusAttackSlots,
+  conjuringUnits,
   damagePopups,
   activeVfx,
   drawBatch,
@@ -304,6 +307,18 @@ export function Board({
               {/* Escenario visual del Entorno colocado en Col. 2, 3 o 4 */}
               {activeEnv && <EnvironmentBackdrop cardId={activeEnv.cardId} />}
 
+              {/* Ráfaga vertical celeste con copos al desplegar a Yeti */}
+              {activeVfx
+                .filter(
+                  (v) => v.cardId === "yeti_frost_beam" && v.lane === lane
+                )
+                .map((v) => (
+                  <LaneFrostBeamVfx
+                    key={v.id}
+                    direction={v.owner === "human" ? "up" : "down"}
+                  />
+                ))}
+
               {/* Encabezado limpio con dueño del entorno */}
               <div className="relative z-10 mb-2 flex items-center justify-between gap-1 px-0.5 text-xs">
                 {isVolcano ? (
@@ -398,6 +413,7 @@ export function Board({
                       isCombatActive={isCombatLane}
                       isDeploying={Boolean(deployingUnits[aiUnit.instanceId])}
                       isDashIn={Boolean(dashedUnits[aiUnit.instanceId])}
+                      conjureStage={conjuringUnits[`ai_${lane}`] ?? null}
                       attackDirection={
                         bonusAttackSlots[`ai_${lane}`] ??
                         (isAnimLane && combatAnim?.aiAttacking ? "down" : null)
@@ -483,6 +499,7 @@ export function Board({
                       isCombatActive={isCombatLane}
                       isDeploying={Boolean(deployingUnits[humanUnit.instanceId])}
                       isDashIn={Boolean(dashedUnits[humanUnit.instanceId])}
+                      conjureStage={conjuringUnits[`human_${lane}`] ?? null}
                       attackDirection={
                         bonusAttackSlots[`human_${lane}`] ??
                         (isAnimLane && combatAnim?.humanAttacking ? "up" : null)
