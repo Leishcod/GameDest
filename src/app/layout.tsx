@@ -17,9 +17,9 @@ const plusJakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "DestLanes — Juego de Cartas Táctico 5×2",
+  title: "DestLanes — Juguito",
   description:
-    "DestLanes: juego de cartas táctico por turnos en tablero 5×2 con Volcán, Lago Curativo y Conjuración en Umbral de 10 HP.",
+    "DestLanes: juego de cartas hecho por el LEO",
 };
 
 export default function RootLayout({
