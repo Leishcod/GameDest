@@ -233,6 +233,14 @@ export interface GameState {
     lane: LaneIndex;
     cardId: string;
   }>;
+  /** Pulsos pendientes de curación de Bastión Orbital (+1 HP por cada entidad curada) */
+  bastionHealEvents: Array<{
+    id: string;
+    owner: PlayerId;
+    lane: LaneIndex;
+    instanceId: string;
+    count: number;
+  }>;
   nextUid: number;
 }
 

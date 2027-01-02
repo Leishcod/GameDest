@@ -442,15 +442,44 @@ export function CharacterSprite({
               </>
             )}
             <path
-              d={isDeploy ? "M44 53 Q53 60 62 53 Z" : "M46 55 L60 55"}
-              fill={isDeploy ? "#7f1d1d" : "none"}
+              d={
+                isConjure || isDeploy
+                  ? "M44 53 Q53 62 62 53 Z"
+                  : "M46 55 L60 55"
+              }
+              fill={isConjure || isDeploy ? "#7f1d1d" : "none"}
               stroke={ink}
               strokeWidth="2.8"
               strokeLinecap="round"
             />
-            {/* Bandera (mástil marrón + pabellón rectangular verde oscuro) — AnimLanzar */}
+            {/* Ondas de grito al aire al entrar y robar carta (como Taxer) */}
+            {isConjure && (
+              <g>
+                <path
+                  d="M41 13 Q53 6 65 13"
+                  fill="none"
+                  stroke="#34d399"
+                  strokeWidth="2.6"
+                  strokeLinecap="round"
+                  opacity="0.9"
+                />
+                <path
+                  d="M35 7 Q53 -2 71 7"
+                  fill="none"
+                  stroke="#a7f3d0"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  opacity="0.6"
+                />
+              </g>
+            )}
+            {/* Bandera (mástil marrón + pabellón rectangular verde oscuro) — se agita al gritar; AnimLanzar al atacar */}
             {!isAtk && (
-              <g transform={isDeploy ? "translate(0 -8)" : undefined}>
+              <g
+                className={isConjure ? "animate-flag-wave" : undefined}
+                style={isConjure ? { transformOrigin: "88px 98px" } : undefined}
+                transform={isDeploy && !isConjure ? "translate(0 -8)" : undefined}
+              >
                 <line x1="88" y1="22" x2="88" y2="106" stroke="#78350f" strokeWidth="5.5" strokeLinecap="round" />
                 <circle cx="88" cy="21" r="3.8" fill="#fbbf24" stroke={ink} strokeWidth="2" />
                 <rect x="91" y="25" width="25" height="20" rx="2" fill="#14532d" stroke={ink} strokeWidth="2.6" />

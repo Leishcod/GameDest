@@ -92,6 +92,10 @@ export function GameClient() {
   const [conjuringUnits, setConjuringUnits] = useState<
     Record<string, "returning" | "jumping" | "shouting">
   >({});
+  const [bastionPendingOffset, setBastionPendingOffset] = useState<
+    Record<string, number>
+  >({});
+  const [actionLockCount, setActionLockCount] = useState(0);
   const [damagePopups, setDamagePopups] = useState<Record<string, number>>({});
   const [activeVfx, setActiveVfx] = useState<ActiveTrickVfx[]>([]);
   const [drawBatch, setDrawBatch] = useState<DrawAnimBatch | null>(null);
@@ -101,7 +105,24 @@ export function GameClient() {
   const drawBatchIdRef = useRef(1);
   const seenLimitIdsRef = useRef<Set<string>>(new Set());
   const seenConjureTriggerIdsRef = useRef<Set<string>>(new Set());
+  const seenBastionEventIdsRef = useRef<Set<string>>(new Set());
   const pendingDrawDelayMsRef = useRef<number>(0);
+
+  const holdLock = (ms: number) => {
+    setActionLockCount((c) => c + 1);
+    setTimeout(() => {
+      setActionLockCount((c) => Math.max(0, c - 1));
+    }, ms);
+  };
+
+  // Bloqueo global: todo el tablero se detiene mientras se roban/conjuran cartas,
+  // mientras corren despliegues con pausa (Estratega/Médic), pulsos de Bastión o Conjuración 10 HP.
+  const isBoardLocked =
+    drawBatch !== null ||
+    Object.keys(conjuringUnits).length > 0 ||
+    Object.keys(bastionPendingOffset).length > 0 ||
+    actionLockCount > 0 ||
+    (state?.conjurationPause !== null && state !== null);
   const prevHandIdsRef = useRef<{ human: Set<string>; ai: Set<string> } | null>(
     null
   );
@@ -148,6 +169,20 @@ export function GameClient() {
             return c;
           });
         }, 680);
+      } else if (def.id === "estratega") {
+        // Estratega: espera 1 segundo al desplegarse, luego grita al aire agitando su bandera y roba 1 carta
+        holdLock(1050);
+        pendingDrawDelayMsRef.current = 1000;
+        setTimeout(() => {
+          setConjuringUnits((prev) => ({ ...prev, [slotKey]: "shouting" }));
+        }, 1000);
+        setTimeout(() => {
+          setConjuringUnits((prev) => {
+            const copy = { ...prev };
+            delete copy[slotKey];
+            return copy;
+          });
+        }, 2320);
       } else if (def.id === "yeti") {
         // Rectángulo celeste vertical con copos pequeños recorriendo la línea hacia el enemigo
         spawnVfx(
@@ -155,13 +190,9 @@ export function GameClient() {
           860
         );
       } else if (def.id === "medico_calmante") {
-        // Paso 1: levanta la esfera y emite pulso verde sobre Médic
-        spawnVfx(
-          [{ cardId: "medic_orb_pulse", owner: action.playerId, lane }],
-          460
-        );
-        // Paso 2: si entró en un Entorno, tras el pulso de la esfera el pulso verde aparece desde el centro de Médic y cada aliado
+        // Médic: al desplegarse en un entorno, espera 1 segundo, alza su esfera con pulso verde y luego cura a todos
         if (isLaneEnvironment(currentState, lane)) {
+          holdLock(1700);
           const heals: Array<Omit<ActiveTrickVfx, "id">> = [
             { cardId: "heal_wave", owner: action.playerId, lane },
           ];
@@ -175,14 +206,33 @@ export function GameClient() {
             }
           });
           setTimeout(() => {
+            spawnVfx(
+              [{ cardId: "medic_orb_pulse", owner: action.playerId, lane }],
+              460
+            );
+          }, 1000);
+          setTimeout(() => {
             spawnVfx(heals, 820);
-          }, 420);
+          }, 1320);
+        } else {
+          setTimeout(() => {
+            spawnVfx(
+              [{ cardId: "medic_orb_pulse", owner: action.playerId, lane }],
+              460
+            );
+          }, 1000);
         }
       }
       return;
     }
 
-    // Animaciones de los 9 Trucos
+    // Colocación de TRUCO-ENTORNO: pausa de 1.5s para ver su animación de entrada completa
+    if (def.type === "TRUCO" && def.subcategory === "ENTORNO") {
+      holdLock(1500);
+      return;
+    }
+
+    // Animaciones de los Trucos (duración ampliada para apreciar cada efecto claramente)
     if (def.type === "TRUCO" && def.subcategory !== "ENTORNO") {
       const t = action.target;
       const opponent = getOpponent(action.playerId);
@@ -198,12 +248,12 @@ export function GameClient() {
         if (def.id === "apoyo_tactical_reserve") {
           pendingDrawDelayMsRef.current = 1000;
         }
-        spawnVfx([{ cardId: def.id }], 1050);
+        spawnVfx([{ cardId: def.id }], 1350);
       } else if (def.id === "meteoro" && t?.lane !== undefined) {
         // Solo cae UN meteoro en la línea indicada y su onda expansiva nace y se agranda desde ahí
         spawnVfx(
           [{ cardId: "meteoro", owner: opponent, lane: t.lane }],
-          880
+          1300
         );
       } else if (
         def.id === "trampolin" &&
@@ -212,7 +262,7 @@ export function GameClient() {
       ) {
         const key = `${t.owner}_${t.lane}`;
         const unit = currentState.board[t.owner][t.lane];
-        spawnVfx([{ cardId: "trampolin", owner: t.owner, lane: t.lane }], 820);
+        spawnVfx([{ cardId: "trampolin", owner: t.owner, lane: t.lane }], 1200);
         if (unit) {
           bouncedKeysRef.current.add(key);
           setBouncedUnits((prev) => ({ ...prev, [key]: unit }));
@@ -223,7 +273,7 @@ export function GameClient() {
               delete c[key];
               return c;
             });
-          }, 800);
+          }, 820);
         }
       } else if (
         def.id === "adrenalina" &&
@@ -232,7 +282,7 @@ export function GameClient() {
       ) {
         const slotKey = `${t.owner}_${t.lane}`;
         const dir = t.owner === "human" ? "up" : "down";
-        spawnVfx([{ cardId: "adrenalina", owner: t.owner, lane: t.lane }], 760);
+        spawnVfx([{ cardId: "adrenalina", owner: t.owner, lane: t.lane }], 1200);
         setBonusAttackSlots((prev) => ({ ...prev, [slotKey]: dir }));
         setTimeout(() => {
           setBonusAttackSlots((prev) => {
@@ -240,14 +290,14 @@ export function GameClient() {
             delete c[slotKey];
             return c;
           });
-        }, 700);
+        }, 720);
       } else if (
         def.id === "furtivador" &&
         t?.owner !== undefined &&
         t.lane !== undefined
       ) {
         const movingUnit = currentState.board[t.owner][t.lane];
-        spawnVfx([{ cardId: "furtivador", owner: t.owner, lane: t.lane }], 780);
+        spawnVfx([{ cardId: "furtivador", owner: t.owner, lane: t.lane }], 1200);
         if (movingUnit) {
           setDashedUnits((prev) => ({ ...prev, [movingUnit.instanceId]: true }));
           setTimeout(() => {
@@ -256,16 +306,16 @@ export function GameClient() {
               delete c[movingUnit.instanceId];
               return c;
             });
-          }, 500);
+          }, 520);
         }
       } else if (def.id === "hierrizar") {
         const targetLane = t?.lane ?? 2;
         spawnVfx(
           [{ cardId: "hierrizar", owner: action.playerId, lane: targetLane }],
-          780
+          1200
         );
       } else if (t?.owner !== undefined && t.lane !== undefined) {
-        spawnVfx([{ cardId: def.id, owner: t.owner, lane: t.lane }], 760);
+        spawnVfx([{ cardId: def.id, owner: t.owner, lane: t.lane }], 1200);
       }
     }
   };
@@ -579,11 +629,57 @@ export function GameClient() {
     setCombatAnim(null);
   };
 
-  // Turnos de la IA (con pausa legible entre cartas)
+  // Detectar eventos de curación de Bastión Orbital: frena todo el tablero y emite 1 pulso +1 HP por cada entidad curada
+  useEffect(() => {
+    if (!state) return;
+    const fresh = state.bastionHealEvents.filter(
+      (ev) => !seenBastionEventIdsRef.current.has(ev.id)
+    );
+    if (fresh.length === 0) return;
+
+    for (const ev of fresh) {
+      seenBastionEventIdsRef.current.add(ev.id);
+      setBastionPendingOffset((prev) => ({
+        ...prev,
+        [ev.instanceId]: (prev[ev.instanceId] ?? 0) + ev.count,
+      }));
+
+      // Cada curación emite un pulso verde +1 HP secuencial
+      const startDelay = 380;
+      const stepMs = 430;
+      for (let step = 0; step < ev.count; step++) {
+        setTimeout(() => {
+          spawnVfx(
+            [{ cardId: "bastion_pulse", owner: ev.owner, lane: ev.lane }],
+            400
+          );
+          setBastionPendingOffset((prev) => {
+            const nextVal = (prev[ev.instanceId] ?? 1) - 1;
+            if (nextVal <= 0) {
+              const copy = { ...prev };
+              delete copy[ev.instanceId];
+              return copy;
+            }
+            return { ...prev, [ev.instanceId]: nextVal };
+          });
+        }, startDelay + step * stepMs);
+      }
+    }
+  }, [state]);
+
+  // Turnos de la IA (con pausa legible entre cartas y respetando bloqueo global)
   useEffect(() => {
     if (!state || state.phase === "GAME_OVER") return;
 
     if (state.conjurationPause?.playerId === "ai") {
+      if (
+        drawBatch !== null ||
+        Object.keys(conjuringUnits).length > 0 ||
+        Object.keys(bastionPendingOffset).length > 0 ||
+        actionLockCount > 0
+      ) {
+        return;
+      }
       const timer = setTimeout(() => {
         const action = chooseNextAIAction(state);
         if (action && action.type === "RESOLVE_CONJURATION") {
@@ -627,7 +723,7 @@ export function GameClient() {
       return () => clearTimeout(timer);
     }
 
-    if (state.conjurationPause !== null) return;
+    if (state.conjurationPause !== null || isBoardLocked) return;
 
     if (state.activePlayer === "ai") {
       const timer = setTimeout(() => {
@@ -639,19 +735,13 @@ export function GameClient() {
       }, 750);
       return () => clearTimeout(timer);
     }
-  }, [state]);
+  }, [state, isBoardLocked, drawBatch, conjuringUnits, bastionPendingOffset, actionLockCount]);
 
   // Combate lento línea por línea (Col. 1 → Col. 5) con animación de embestida
-  // Si se roban o conjuran cartas en medio del combate (o Taxer está conjurando),
-  // el combate se detiene hasta que las cartas terminen de llegar a la mano.
+  // Si se roban o conjuran cartas, o hay pulsos de Bastión/despliegues, el combate se detiene.
   useEffect(() => {
     if (!state) return;
-    if (
-      state.phase !== "COMBAT" ||
-      state.conjurationPause !== null ||
-      drawBatch !== null ||
-      Object.keys(conjuringUnits).length > 0
-    ) {
+    if (state.phase !== "COMBAT" || isBoardLocked) {
       setCombatAnim(null);
       return;
     }
@@ -753,13 +843,14 @@ export function GameClient() {
     }, 650);
 
     return () => clearTimeout(endTimer);
-  }, [state, drawBatch, conjuringUnits]);
+  }, [state, isBoardLocked]);
 
   if (!state) {
     return <StartScreen onStartGame={handleStartGame} />;
   }
 
   const handlePlayCard = (instanceId: string, target?: PlayTarget) => {
+    if (isBoardLocked) return;
     if (state) {
       const vt = getValidDropTargets(state, "human", instanceId);
       if (
@@ -806,7 +897,7 @@ export function GameClient() {
         () => {
           setState((prev) => (prev ? applyGameAction(prev, action) : prev));
         },
-        isMordida ? 320 : isCohete ? 360 : 380
+        isMordida ? 480 : isCohete ? 540 : 550
       );
     } else {
       setState((prev) => (prev ? applyGameAction(prev, action) : prev));
@@ -823,6 +914,7 @@ export function GameClient() {
   };
 
   const handlePass = () => {
+    if (isBoardLocked) return;
     setDraggedCardId(null);
     setPendingMove(null);
     setState((prev) =>
@@ -1014,6 +1106,7 @@ export function GameClient() {
             dashedUnits={dashedUnits}
             bonusAttackSlots={bonusAttackSlots}
             conjuringUnits={conjuringUnits}
+            bastionPendingOffset={bastionPendingOffset}
             damagePopups={damagePopups}
             activeVfx={activeVfx}
             drawBatch={drawBatch}
@@ -1041,7 +1134,9 @@ export function GameClient() {
 
           <Hand
             state={state}
+            isLocked={isBoardLocked}
             onDragStart={(id) => {
+              if (isBoardLocked) return;
               setDraggedCardId(id);
               setInspected(null);
             }}

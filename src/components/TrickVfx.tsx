@@ -194,6 +194,16 @@ export function SlotTrickVfx({ cardId }: { cardId: string }) {
         </div>
       );
 
+    case "bastion_pulse":
+      return (
+        <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
+          <div className="animate-green-pulse h-24 w-24 rounded-full bg-emerald-400/50 ring-4 ring-emerald-300 shadow-[0_0_36px_#34d399]" />
+          <span className="animate-bastion-plus absolute -top-1 font-display text-lg font-black text-emerald-300 drop-shadow-[0_2px_10px_rgba(52,211,153,0.95)]">
+            +1
+          </span>
+        </div>
+      );
+
     default:
       return null;
   }

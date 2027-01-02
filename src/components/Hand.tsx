@@ -8,6 +8,7 @@ import { HandCard } from "./CardView";
 
 interface HandProps {
   state: GameState;
+  isLocked?: boolean;
   onDragStart: (instanceId: string) => void;
   onDragEnd: () => void;
   onInspectCard: (instance: CardInstance) => void;
@@ -16,6 +17,7 @@ interface HandProps {
 
 export function Hand({
   state,
+  isLocked = false,
   onDragStart,
   onDragEnd,
   onInspectCard,
@@ -23,7 +25,9 @@ export function Hand({
 }: HandProps) {
   const hand = state.players.human.hand;
   const isHumanTurn =
-    state.activePlayer === "human" && state.conjurationPause === null;
+    state.activePlayer === "human" &&
+    state.conjurationPause === null &&
+    !isLocked;
 
   const canHumanPass =
     isHumanTurn && state.phase !== "COMBAT" && state.phase !== "GAME_OVER";
@@ -31,6 +35,7 @@ export function Hand({
   const hint = (() => {
     if (state.phase === "GAME_OVER") return "Fin";
     if (state.conjurationPause) return "Conjuración";
+    if (isLocked) return "Esperando animación...";
     if (state.phase === "COMBAT") return "Combate";
     if (!isHumanTurn) return "Turno IA";
     if (state.phase === "DEPLOY_1") return "Personajes · Clic para info";
@@ -63,7 +68,8 @@ export function Hand({
           ) : (
             <div className="flex gap-2.5 overflow-x-auto pb-1.5 pt-2">
               {hand.map((card) => {
-                const playable = canPlayCard(state, "human", card.instanceId);
+                const playable =
+                  !isLocked && canPlayCard(state, "human", card.instanceId);
                 return (
                   <HandCard
                     key={card.instanceId}

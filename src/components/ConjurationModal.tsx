@@ -1,13 +1,77 @@
 "use client";
 
 import { getCardDefinition } from "@/game/cards";
-import { ConjurationChoice, ConjurationPauseState } from "@/game/types";
-import { BookmarkPlus, ShieldAlert } from "lucide-react";
-import { SpecialCardPreview } from "./CardView";
+import {
+  CardDefinition,
+  ConjurationChoice,
+  ConjurationPauseState,
+} from "@/game/types";
+import { BookmarkPlus } from "lucide-react";
+import { FormattedDescription } from "./FormattedDescription";
+import { EnergySquareBadge } from "./StatBadges";
+import { TrickArtwork } from "./TrickArtwork";
 
 interface ConjurationModalProps {
   pause: ConjurationPauseState;
   onResolve: (choice: ConjurationChoice) => void;
+}
+
+function FloatingSpecialCard({
+  card,
+  badgeLabel,
+  highlighted = false,
+  onClick,
+}: {
+  card: CardDefinition;
+  badgeLabel: string;
+  highlighted?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group flex w-[184px] cursor-pointer flex-col items-center gap-2.5 text-center transition-transform duration-200 hover:-translate-y-2 active:scale-[0.97]"
+    >
+      {/* Carta visual directa (presionar la carta la lanza al instante) */}
+      <div
+        className={`relative flex h-[214px] w-[154px] flex-col items-center justify-between overflow-hidden rounded-2xl border-2 bg-gradient-to-b from-[#1f1a3d] to-[#0a0915] p-3 shadow-[0_20px_50px_rgba(0,0,0,0.85)] transition-[border-color,box-shadow] duration-200 ${
+          highlighted
+            ? "border-[#c084fc]/80 shadow-[0_0_38px_rgba(192,132,252,0.45)] group-hover:border-[#f0abfc] group-hover:shadow-[0_0_48px_rgba(192,132,252,0.7)]"
+            : "border-[#38bdf8]/75 shadow-[0_0_34px_rgba(56,189,248,0.35)] group-hover:border-[#7dd3fc] group-hover:shadow-[0_0_46px_rgba(56,189,248,0.6)]"
+        }`}
+      >
+        <div className="absolute right-2.5 top-2.5 z-20">
+          <EnergySquareBadge value={0} size="sm" />
+        </div>
+
+        <div className="flex flex-1 items-center justify-center pt-3">
+          <TrickArtwork
+            cardId={card.id}
+            className="h-24 w-24 drop-shadow-[0_12px_16px_rgba(0,0,0,0.75)] transition-transform duration-200 group-hover:scale-105"
+          />
+        </div>
+
+        <span
+          className={`font-display text-xs font-extrabold uppercase tracking-widest ${
+            highlighted ? "text-[#e9d5ff]" : "text-amber-300"
+          }`}
+        >
+          {badgeLabel}
+        </span>
+      </div>
+
+      {/* Nombre y descripción corta flotando debajo de la carta */}
+      <div className="rounded-xl bg-[#07070e]/85 px-3 py-2 ring-1 ring-white/10 backdrop-blur-md">
+        <div className="font-display text-sm font-extrabold text-white">
+          {card.name}
+        </div>
+        <p className="mt-0.5 text-xs leading-snug text-slate-300">
+          <FormattedDescription text={card.description} />
+        </p>
+      </div>
+    </button>
+  );
 }
 
 export function ConjurationModal({ pause, onResolve }: ConjurationModalProps) {
@@ -15,70 +79,31 @@ export function ConjurationModal({ pause, onResolve }: ConjurationModalProps) {
   const supportDef = getCardDefinition(pause.supportCardId);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#05050b]/85 p-4 backdrop-blur-md">
-      <div className="holo-sticker-border w-full max-w-xl">
-        <div className="relative overflow-hidden rounded-[14px] bg-gradient-to-b from-[#17142b] to-[#0b0a17] p-6">
-          <div className="cosmic-grid opacity-45" aria-hidden="true" />
-          <div className="relative z-10">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/40">
-                <ShieldAlert className="h-5 w-5" />
-              </div>
-              <div>
-                <h2 className="font-display text-2xl font-extrabold text-white">
-                  Conjuración · 10 HP
-                </h2>
-                <p className="text-sm text-slate-300">
-                  Lanza 1 carta gratis ahora (la otra va a tu mano) o guarda
-                  ambas con coste 1.
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-5 grid gap-3.5 sm:grid-cols-2">
-              <div className="flex flex-col gap-2">
-                <SpecialCardPreview
-                  card={ultimateDef}
-                  selected
-                  onClick={() => onResolve({ action: "CAST_ULTIMATE" })}
-                />
-                <button
-                  type="button"
-                  onClick={() => onResolve({ action: "CAST_ULTIMATE" })}
-                  className="btn-cosmic w-full cursor-pointer rounded-xl py-2.5 font-display text-sm font-extrabold uppercase tracking-wider"
-                >
-                  Lanzar gratis
-                </button>
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <SpecialCardPreview
-                  card={supportDef}
-                  onClick={() => onResolve({ action: "CAST_SUPPORT" })}
-                />
-                <button
-                  type="button"
-                  onClick={() => onResolve({ action: "CAST_SUPPORT" })}
-                  className="w-full cursor-pointer rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/15 py-2.5 font-display text-sm font-extrabold uppercase tracking-wider text-cyan-100 transition-[background-color,transform] duration-150 hover:bg-[#38bdf8]/25 active:scale-[0.97]"
-                >
-                  Lanzar gratis
-                </button>
-              </div>
-            </div>
-
-            <div className="mt-4 border-t border-white/10 pt-4">
-              <button
-                type="button"
-                onClick={() => onResolve({ action: "SAVE_BOTH" })}
-                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] py-2.5 font-display text-sm font-bold uppercase tracking-wider text-slate-200 transition-[background-color,border-color,transform] duration-150 hover:border-[#a29bfe]/50 hover:bg-white/[0.11] active:scale-[0.98]"
-              >
-                <BookmarkPlus className="h-4 w-4 text-[#38bdf8]" />
-                Guardar ambas en mano (coste 1)
-              </button>
-            </div>
-          </div>
-        </div>
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-[#05050b]/65 p-4 backdrop-blur-[3px]">
+      {/* Las 2 cartas superpuestas directamente sobre el tablero detenido */}
+      <div className="animate-modal-pop flex flex-wrap items-start justify-center gap-6 sm:gap-8">
+        <FloatingSpecialCard
+          card={ultimateDef}
+          badgeLabel="ULTIMATE"
+          highlighted
+          onClick={() => onResolve({ action: "CAST_ULTIMATE" })}
+        />
+        <FloatingSpecialCard
+          card={supportDef}
+          badgeLabel="APOYO"
+          onClick={() => onResolve({ action: "CAST_SUPPORT" })}
+        />
       </div>
+
+      {/* Único botón abajo: Guardar en mano */}
+      <button
+        type="button"
+        onClick={() => onResolve({ action: "SAVE_BOTH" })}
+        className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/20 bg-[#121024]/95 px-6 py-2.5 font-display text-sm font-extrabold uppercase tracking-wider text-slate-100 shadow-[0_10px_28px_rgba(0,0,0,0.65)] backdrop-blur-md transition-[border-color,background-color,transform] duration-150 hover:border-[#38bdf8] hover:bg-[#1b1836] active:scale-[0.97]"
+      >
+        <BookmarkPlus className="h-4 w-4 text-[#38bdf8]" />
+        Guardar en mano
+      </button>
     </div>
   );
 }

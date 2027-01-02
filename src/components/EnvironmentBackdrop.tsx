@@ -5,90 +5,71 @@ interface EnvironmentBackdropProps {
 }
 
 /**
- * Escenarios visuales originales en SVG para los 5 entornos colocables en Col. 2, 3 y 4:
- * - Grieta Sísmica: terreno marrón tierra opaca con grietas profundas
- * - Santuario: piso de mármol blanco + estanque de agua a los pies de las cartas
- * - Niebla: capas densas de niebla color plomo flotando
- * - Núcleo de carga: 3 tubos de metal con bobinas y arcos eléctricos
- * - Espinas: ramas y tallos con espinas cruzando toda la línea
+ * Escenarios visuales originales en SVG con animación de colocación de 1.5s
+ * para los 4 entornos colocables en Col. 2, 3 y 4:
+ * - Grieta Sísmica: se abre desde una línea vertical central mostrando las grietas
+ * - Niebla: nubes y niebla ploma que se expanden y consolidan
+ * - Núcleo de Carga: tubos 1 y 3 bajan desde arriba, tubo 2 sube desde abajo mientras cambia el fondo
+ * - Espinas: densas raíces con muchas espinas creciendo desde ambos lados de la línea
  */
 export function EnvironmentBackdrop({ cardId }: EnvironmentBackdropProps) {
   switch (cardId) {
     case "env_grieta_sismica":
       return (
         <div
-          className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl bg-[#4a3525]/85"
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl"
           aria-hidden="true"
         >
+          {/* Terreno marrón opaco que aparece mientras se expanden las grietas */}
+          <div className="animate-crack-ground absolute inset-0 bg-[#4a3525]/88" />
           <svg
             viewBox="0 0 160 340"
             preserveAspectRatio="none"
-            className="h-full w-full"
+            className="relative h-full w-full"
           >
-            {/* Textura de tierra opaca */}
-            <rect width="160" height="340" fill="#523b2a" opacity="0.7" />
-            <ellipse cx="40" cy="70" rx="34" ry="20" fill="#3d2a1d" opacity="0.45" />
-            <ellipse cx="122" cy="240" rx="38" ry="26" fill="#3d2a1d" opacity="0.45" />
-            {/* Grietas profundas */}
+            <g className="animate-crack-ground">
+              <rect width="160" height="340" fill="#523b2a" opacity="0.72" />
+              <ellipse cx="40" cy="70" rx="34" ry="20" fill="#3d2a1d" opacity="0.45" />
+              <ellipse cx="122" cy="240" rx="38" ry="26" fill="#3d2a1d" opacity="0.45" />
+            </g>
+            {/* 1º: Grieta vertical central con brillo naranja */}
             <path
-              d="M78 0 L66 48 L88 94 L58 148 L96 196 L70 256 L86 340"
+              d="M80 0 L68 48 L90 94 L60 148 L96 196 L70 256 L84 340"
               fill="none"
               stroke="#1f140d"
-              strokeWidth="6"
+              strokeWidth="7"
               strokeLinecap="round"
               strokeLinejoin="round"
+              className="animate-crack-main"
             />
             <path
-              d="M78 0 L66 48 L88 94 L58 148 L96 196 L70 256 L86 340"
+              d="M80 0 L68 48 L90 94 L60 148 L96 196 L70 256 L84 340"
               fill="none"
-              stroke="#b45309"
-              strokeWidth="1.6"
-              opacity="0.55"
-            />
-            <path
-              d="M66 48 L24 72 M88 94 L138 112 M58 148 L16 176 M96 196 L142 222 M70 256 L22 288"
-              fill="none"
-              stroke="#1f140d"
-              strokeWidth="3.5"
+              stroke="#f97316"
+              strokeWidth="2.4"
               strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity="0.85"
+              className="animate-crack-main"
             />
-          </svg>
-        </div>
-      );
-
-    case "env_santuario":
-      return (
-        <div
-          className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl bg-gradient-to-b from-[#e2e8f0]/25 via-[#cbd5e1]/20 to-[#e2e8f0]/25"
-          aria-hidden="true"
-        >
-          <svg
-            viewBox="0 0 160 340"
-            preserveAspectRatio="none"
-            className="h-full w-full"
-          >
-            {/* Baldosas de mármol blanco */}
-            <rect width="160" height="340" fill="#cbd5e1" opacity="0.18" />
-            <path
-              d="M0 85 H160 M0 170 H160 M0 255 H160 M80 0 V340"
-              stroke="#f8fafc"
-              strokeWidth="1.5"
-              opacity="0.28"
-            />
-            {/* Vetas suaves de mármol */}
-            <path
-              d="M12 20 Q48 54 32 95 M112 110 Q145 145 120 190 M22 210 Q64 250 40 315"
-              fill="none"
-              stroke="#f1f5f9"
-              strokeWidth="2"
-              opacity="0.22"
-            />
-            {/* Estanque de agua superior (a los pies de la carta IA) */}
-            <ellipse cx="80" cy="140" rx="58" ry="18" fill="#38bdf8" opacity="0.34" />
-            <ellipse cx="80" cy="140" rx="40" ry="10" fill="#bae6fd" opacity="0.32" />
-            {/* Estanque de agua inferior (a los pies de tu carta) */}
-            <ellipse cx="80" cy="306" rx="58" ry="18" fill="#38bdf8" opacity="0.38" />
-            <ellipse cx="80" cy="306" rx="40" ry="10" fill="#bae6fd" opacity="0.34" />
+            {/* 2º: Ramificaciones de grietas extendiéndose desde la grieta central */}
+            <g className="animate-crack-branches">
+              <path
+                d="M68 48 L22 72 M90 94 L140 112 M60 148 L14 176 M96 196 L144 222 M70 256 L20 288 M86 168 L134 156"
+                fill="none"
+                stroke="#1f140d"
+                strokeWidth="4"
+                strokeLinecap="round"
+              />
+              <path
+                d="M68 48 L22 72 M90 94 L140 112 M60 148 L14 176 M96 196 L144 222 M70 256 L20 288 M86 168 L134 156"
+                fill="none"
+                stroke="#ea580c"
+                strokeWidth="1.2"
+                strokeLinecap="round"
+                opacity="0.7"
+              />
+            </g>
           </svg>
         </div>
       );
@@ -96,21 +77,25 @@ export function EnvironmentBackdrop({ cardId }: EnvironmentBackdropProps) {
     case "env_niebla":
       return (
         <div
-          className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl bg-[#475569]/45"
+          className="animate-env-fog-in pointer-events-none absolute inset-0 overflow-hidden rounded-xl bg-[#475569]/55"
           aria-hidden="true"
         >
-          <div className="animate-fog-drift absolute -left-8 top-6 h-24 w-48 rounded-full bg-[#94a3b8]/45 blur-xl" />
+          <div className="animate-fog-drift absolute -left-8 top-4 h-28 w-52 rounded-full bg-[#94a3b8]/55 blur-xl" />
           <div
-            style={{ animationDelay: "1.4s" }}
-            className="animate-fog-drift absolute -right-8 top-28 h-28 w-52 rounded-full bg-[#cbd5e1]/35 blur-2xl"
+            style={{ animationDelay: "1.2s" }}
+            className="animate-fog-drift absolute -right-8 top-24 h-32 w-56 rounded-full bg-[#cbd5e1]/45 blur-2xl"
           />
           <div
-            style={{ animationDelay: "0.7s" }}
-            className="animate-fog-drift absolute -left-6 bottom-20 h-28 w-52 rounded-full bg-[#64748b]/50 blur-xl"
+            style={{ animationDelay: "0.5s" }}
+            className="animate-fog-drift absolute -left-6 top-1/2 h-32 w-56 -translate-y-1/2 rounded-full bg-[#94a3b8]/50 blur-2xl"
           />
           <div
-            style={{ animationDelay: "2.1s" }}
-            className="animate-fog-drift absolute -right-6 bottom-4 h-24 w-48 rounded-full bg-[#94a3b8]/45 blur-xl"
+            style={{ animationDelay: "0.8s" }}
+            className="animate-fog-drift absolute -left-6 bottom-18 h-28 w-52 rounded-full bg-[#64748b]/55 blur-xl"
+          />
+          <div
+            style={{ animationDelay: "1.9s" }}
+            className="animate-fog-drift absolute -right-6 bottom-2 h-28 w-52 rounded-full bg-[#cbd5e1]/45 blur-xl"
           />
         </div>
       );
@@ -118,7 +103,7 @@ export function EnvironmentBackdrop({ cardId }: EnvironmentBackdropProps) {
     case "env_nucleo_carga":
       return (
         <div
-          className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl bg-[#111827]/75"
+          className="animate-env-bg-fade pointer-events-none absolute inset-0 overflow-hidden rounded-xl bg-[#0f172a]/82"
           aria-hidden="true"
         >
           <svg
@@ -126,55 +111,48 @@ export function EnvironmentBackdrop({ cardId }: EnvironmentBackdropProps) {
             preserveAspectRatio="none"
             className="h-full w-full"
           >
-            {/* 3 tubos metálicos verticales */}
-            {[28, 80, 132].map((cx) => (
-              <g key={cx}>
-                <rect
-                  x={cx - 11}
-                  y="0"
-                  width="22"
-                  height="340"
-                  fill="#334155"
-                  opacity="0.72"
-                />
-                <rect
-                  x={cx - 4}
-                  y="0"
-                  width="8"
-                  height="340"
-                  fill="#94a3b8"
-                  opacity="0.32"
-                />
-                {/* Anillos eléctricos */}
-                {[55, 130, 210, 285].map((y) => (
-                  <rect
-                    key={y}
-                    x={cx - 13}
-                    y={y}
-                    width="26"
-                    height="7"
-                    rx="3"
-                    fill="#fbbf24"
-                    opacity="0.75"
-                  />
-                ))}
-              </g>
-            ))}
-            {/* Rayos eléctricos entre tubos */}
-            <path
-              d="M36 90 L58 82 L68 96 L80 86 L102 98 L124 88"
-              fill="none"
-              stroke="#38bdf8"
-              strokeWidth="2.5"
-              opacity="0.8"
-            />
-            <path
-              d="M36 248 L60 256 L74 240 L94 254 L124 244"
-              fill="none"
-              stroke="#fde047"
-              strokeWidth="2.5"
-              opacity="0.8"
-            />
+            {/* Tubo 1 (izquierdo) — viene desde ARRIBA hacia abajo */}
+            <g className="animate-tube-from-top">
+              <rect x="17" y="0" width="22" height="340" fill="#334155" opacity="0.78" />
+              <rect x="24" y="0" width="8" height="340" fill="#94a3b8" opacity="0.35" />
+              {[55, 130, 210, 285].map((y) => (
+                <rect key={y} x="15" y={y} width="26" height="7" rx="3" fill="#fbbf24" opacity="0.8" />
+              ))}
+            </g>
+
+            {/* Tubo 2 (centro) — viene desde ABAJO hacia arriba */}
+            <g className="animate-tube-from-bottom">
+              <rect x="69" y="0" width="22" height="340" fill="#334155" opacity="0.78" />
+              <rect x="76" y="0" width="8" height="340" fill="#94a3b8" opacity="0.35" />
+              {[55, 130, 210, 285].map((y) => (
+                <rect key={y} x="67" y={y} width="26" height="7" rx="3" fill="#fbbf24" opacity="0.8" />
+              ))}
+            </g>
+
+            {/* Tubo 3 (derecho) — viene desde ARRIBA hacia abajo */}
+            <g className="animate-tube-from-top">
+              <rect x="121" y="0" width="22" height="340" fill="#334155" opacity="0.78" />
+              <rect x="128" y="0" width="8" height="340" fill="#94a3b8" opacity="0.35" />
+              {[55, 130, 210, 285].map((y) => (
+                <rect key={y} x="119" y={y} width="26" height="7" rx="3" fill="#fbbf24" opacity="0.8" />
+              ))}
+            </g>
+
+            {/* Arcos eléctricos entre tubos al consolidarse */}
+            <g className="animate-tube-arcs-in">
+              <path
+                d="M36 90 L58 82 L68 96 L80 86 L102 98 L124 88"
+                fill="none"
+                stroke="#38bdf8"
+                strokeWidth="2.8"
+              />
+              <path
+                d="M36 248 L60 256 L74 240 L94 254 L124 244"
+                fill="none"
+                stroke="#fde047"
+                strokeWidth="2.8"
+              />
+            </g>
           </svg>
         </div>
       );
@@ -182,7 +160,7 @@ export function EnvironmentBackdrop({ cardId }: EnvironmentBackdropProps) {
     case "env_espinas":
       return (
         <div
-          className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl bg-[#1a1314]/75"
+          className="animate-env-bg-fade pointer-events-none absolute inset-0 overflow-hidden rounded-xl bg-[#1a1314]/80"
           aria-hidden="true"
         >
           <svg
@@ -190,46 +168,90 @@ export function EnvironmentBackdrop({ cardId }: EnvironmentBackdropProps) {
             preserveAspectRatio="none"
             className="h-full w-full"
           >
-            {/* Ramas / tallos oscuros cruzando toda la línea */}
-            <path
-              d="M12 0 C32 70 8 130 28 200 C42 255 16 300 26 340"
-              fill="none"
-              stroke="#3f6212"
-              strokeWidth="6"
-            />
-            <path
-              d="M148 0 C122 68 152 140 128 210 C114 260 144 305 134 340"
-              fill="none"
-              stroke="#3f6212"
-              strokeWidth="6"
-            />
-            <path
-              d="M0 170 Q80 145 160 175"
-              fill="none"
-              stroke="#4d7c0f"
-              strokeWidth="5"
-            />
-            {/* Espinas afiladas rojas/oscuras */}
-            {[
-              "22,38 38,44 20,52",
-              "18,108 36,114 18,122",
-              "28,188 46,194 26,204",
-              "24,274 42,280 22,290",
-              "136,52 118,58 138,66",
-              "140,128 122,134 140,142",
-              "128,212 110,218 130,228",
-              "136,288 118,294 138,302",
-              "62,162 70,144 76,162",
-              "98,164 106,182 112,164",
-            ].map((pts, idx) => (
-              <polygon
-                key={idx}
-                points={pts}
-                fill="#be123c"
-                stroke="#0b0916"
-                strokeWidth="1.5"
+            {/* Raíces y espinas creciendo desde el LADO IZQUIERDO */}
+            <g className="animate-roots-left">
+              <path
+                d="M0 24 Q36 32 68 18 M0 82 Q44 96 86 76 M0 156 Q48 142 96 168 M0 226 Q42 240 84 218 M0 296 Q44 282 78 308"
+                fill="none"
+                stroke="#4d7c0f"
+                strokeWidth="5.5"
+                strokeLinecap="round"
               />
-            ))}
+              <path
+                d="M8 0 C28 70 6 135 26 205 C40 258 14 300 24 340"
+                fill="none"
+                stroke="#3f6212"
+                strokeWidth="6.5"
+              />
+              {/* Muchas espinas afiladas del lado izquierdo */}
+              {[
+                "16,22 30,10 24,28",
+                "42,26 54,14 50,30",
+                "18,52 36,58 16,66",
+                "24,84 36,70 32,88",
+                "52,88 64,74 60,92",
+                "14,116 32,122 14,132",
+                "26,154 38,138 36,158",
+                "58,154 70,138 68,158",
+                "24,186 42,194 22,202",
+                "22,228 36,214 32,232",
+                "52,232 64,218 60,236",
+                "18,264 36,272 18,280",
+                "28,294 40,280 38,298",
+                "54,296 66,282 62,300",
+                "22,320 38,326 20,334",
+              ].map((pts, idx) => (
+                <polygon
+                  key={`l_${idx}`}
+                  points={pts}
+                  fill="#be123c"
+                  stroke="#0b0916"
+                  strokeWidth="1.4"
+                />
+              ))}
+            </g>
+
+            {/* Raíces y espinas creciendo desde el LADO DERECHO */}
+            <g className="animate-roots-right">
+              <path
+                d="M160 44 Q122 54 84 36 M160 116 Q116 104 72 124 M160 184 Q114 198 66 174 M160 256 Q118 244 76 264 M160 318 Q120 306 84 324"
+                fill="none"
+                stroke="#4d7c0f"
+                strokeWidth="5.5"
+                strokeLinecap="round"
+              />
+              <path
+                d="M152 0 C126 68 154 140 132 210 C118 260 146 305 136 340"
+                fill="none"
+                stroke="#3f6212"
+                strokeWidth="6.5"
+              />
+              {/* Muchas espinas afiladas del lado derecho */}
+              {[
+                "142,42 128,30 134,48",
+                "112,48 100,34 104,52",
+                "140,74 122,80 142,90",
+                "136,112 122,98 128,116",
+                "106,114 94,100 98,118",
+                "144,146 126,152 144,162",
+                "132,184 118,170 124,188",
+                "102,186 90,172 94,190",
+                "134,218 116,224 134,234",
+                "136,254 122,240 128,258",
+                "108,254 96,240 100,258",
+                "140,286 122,292 140,302",
+                "132,316 118,302 124,320",
+                "104,318 92,304 96,322",
+              ].map((pts, idx) => (
+                <polygon
+                  key={`r_${idx}`}
+                  points={pts}
+                  fill="#be123c"
+                  stroke="#0b0916"
+                  strokeWidth="1.4"
+                />
+              ))}
+            </g>
           </svg>
         </div>
       );

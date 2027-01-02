@@ -776,27 +776,27 @@
 }
 
 .animate-vfx-pop {
-  animation: vfx-pop 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: vfx-pop 1150ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .animate-green-pulse {
-  animation: green-pulse 720ms ease-out forwards;
+  animation: green-pulse 1100ms ease-out forwards;
 }
 
 .animate-lightning-drop {
-  animation: lightning-drop 650ms ease-out forwards;
+  animation: lightning-drop 1050ms ease-out forwards;
 }
 
 .animate-meteor-fall {
-  animation: meteor-fall 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: meteor-fall 1150ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .animate-silver-flash {
-  animation: silver-flash 760ms ease-out forwards;
+  animation: silver-flash 1150ms ease-out forwards;
 }
 
 .animate-smoke-bomb {
-  animation: smoke-bomb 760ms ease-out forwards;
+  animation: smoke-bomb 1150ms ease-out forwards;
 }
 
 .animate-spin-fast {
@@ -927,21 +927,21 @@
 
 .animate-gavel-slam {
   transform-origin: 72% 82%;
-  animation: gavel-slam 860ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: gavel-slam 1200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .animate-snow-burst {
-  animation: snow-burst 950ms ease-out forwards;
+  animation: snow-burst 1250ms ease-out forwards;
 }
 
 .animate-infinity-draw {
   stroke-dasharray: 320;
   stroke-dashoffset: 320;
-  animation: infinity-draw 1050ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: infinity-draw 1300ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .animate-drone-drop {
-  animation: drone-drop 900ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: drone-drop 1150ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 /* ===== ANIMACIÓN DE ROBO DE CARTAS (GIRO 360° + DESPLAZAMIENTO A MANO) ===== */
@@ -1532,7 +1532,7 @@
 .animate-bolt-draw {
   stroke-dasharray: 220;
   stroke-dashoffset: 220;
-  animation: bolt-draw-down 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: bolt-draw-down 1100ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes lightning-clip-down {
@@ -1555,7 +1555,7 @@
 }
 
 .animate-lightning-draw-down {
-  animation: lightning-clip-down 720ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: lightning-clip-down 1150ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes descarga-pulse {
@@ -1575,7 +1575,7 @@
 }
 
 .animate-descarga-pulse {
-  animation: descarga-pulse 760ms ease-out forwards;
+  animation: descarga-pulse 1180ms ease-out forwards;
 }
 
 @keyframes meteor-splash-pulse {
@@ -1595,7 +1595,7 @@
 }
 
 .animate-meteor-splash {
-  animation: meteor-splash-pulse 820ms ease-out forwards;
+  animation: meteor-splash-pulse 1250ms ease-out forwards;
 }
 
 /* ===== MORDIDA: MANDÍBULA METÁLICA CERRÁNDOSE DE GOLPE ===== */
@@ -1647,12 +1647,12 @@
 
 .animate-jaw-top {
   transform-origin: 16% 59%;
-  animation: jaw-chomp-top 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: jaw-chomp-top 1150ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .animate-jaw-bottom {
   transform-origin: 16% 59%;
-  animation: jaw-chomp-bottom 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: jaw-chomp-bottom 1150ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 /* ===== COHETE FANTÁSTICO: CAE DESDE ARRIBA Y EXPLOTA ===== */
@@ -1679,7 +1679,214 @@
 }
 
 .animate-rocket-strike {
-  animation: rocket-strike 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: rocket-strike 1150ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* ===== ESTRATEGA: AGITAR BANDERA + BASTIÓN: PULSO +1 ===== */
+@keyframes flag-wave {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-16deg) translateY(-4px);
+  }
+  50% {
+    transform: rotate(12deg) translateY(-2px);
+  }
+  75% {
+    transform: rotate(-12deg) translateY(-4px);
+  }
+}
+
+.animate-flag-wave {
+  animation: flag-wave 380ms ease-in-out infinite;
+}
+
+@keyframes bastion-plus-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.7);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1.2);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-24px) scale(0.95);
+  }
+}
+
+.animate-bastion-plus {
+  animation: bastion-plus-pop 420ms ease-out forwards;
+}
+
+/* ===== ANIMACIONES DE COLOCACIÓN DE ENTORNOS (1.5 SEGUNDOS) ===== */
+/* 1. Grieta Sísmica: aparece primero la grieta vertical naranja, luego se extienden las grietas y cambia el terreno */
+@keyframes crack-main-draw {
+  0% {
+    stroke-dashoffset: 420;
+    opacity: 0.4;
+  }
+  42% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes crack-branches-draw {
+  0%,
+  32% {
+    stroke-dashoffset: 120;
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  88% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes crack-ground-reveal {
+  0%,
+  26% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.animate-crack-main {
+  stroke-dasharray: 420;
+  stroke-dashoffset: 420;
+  animation: crack-main-draw 1500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-crack-branches {
+  stroke-dasharray: 120;
+  stroke-dashoffset: 120;
+  animation: crack-branches-draw 1500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-crack-ground {
+  animation: crack-ground-reveal 1500ms ease-out forwards;
+}
+
+/* 2. Niebla: nubes y niebla invaden y se consolidan en 1.5s */
+@keyframes env-fog-consolidate {
+  0% {
+    opacity: 0;
+    transform: scale(1.25);
+    filter: blur(18px);
+  }
+  45% {
+    opacity: 0.78;
+    transform: scale(1.06);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0px);
+  }
+}
+
+.animate-env-fog-in {
+  animation: env-fog-consolidate 1500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 3. Núcleo de Carga: fondo cambia + tubos 1 y 3 bajan desde arriba + tubo 2 sube desde abajo */
+@keyframes env-bg-fade {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes env-tube-from-top {
+  0% {
+    transform: translateY(-100%);
+  }
+  75% {
+    transform: translateY(2%);
+  }
+  100% {
+    transform: translateY(0%);
+  }
+}
+
+@keyframes env-tube-from-bottom {
+  0% {
+    transform: translateY(100%);
+  }
+  75% {
+    transform: translateY(-2%);
+  }
+  100% {
+    transform: translateY(0%);
+  }
+}
+
+@keyframes env-arcs-in {
+  0%,
+  65% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0.85;
+  }
+}
+
+.animate-env-bg-fade {
+  animation: env-bg-fade 1500ms ease-out both;
+}
+
+.animate-tube-from-top {
+  animation: env-tube-from-top 1500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-tube-from-bottom {
+  animation: env-tube-from-bottom 1500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-tube-arcs-in {
+  animation: env-arcs-in 1500ms ease-out both;
+}
+
+/* 4. Espinas: raíces y espinas crecen desde ambos lados hacia el centro en 1.5s */
+@keyframes env-roots-grow {
+  0% {
+    transform: scaleX(0);
+    opacity: 0.2;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+.animate-roots-left {
+  transform-origin: left center;
+  animation: env-roots-grow 1500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-roots-right {
+  transform-origin: right center;
+  animation: env-roots-grow 1500ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Scrollbar cósmico */

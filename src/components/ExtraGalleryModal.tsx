@@ -85,6 +85,7 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
   const [conjureStage, setConjureStage] = useState<
     "returning" | "jumping" | "shouting" | null
   >(null);
+  const [medicPulseVisible, setMedicPulseVisible] = useState(false);
   const [animKey, setAnimKey] = useState(0);
   const [trickPlaying, setTrickPlaying] = useState(false);
   const [juicioHit, setJuicioHit] = useState(false);
@@ -135,6 +136,7 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
 
   const triggerCharAnim = (mode: PreviewAnimMode) => {
     clearPreviewTimers();
+    setMedicPulseVisible(false);
     setAnimMode(mode);
     setAnimKey((k) => k + 1);
     if (mode === "conjure") {
@@ -146,6 +148,26 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
           setConjureStage(null);
           setAnimMode("idle");
         }, 1870)
+      );
+    } else if (mode === "deploy" && selectedCard?.id === "estratega") {
+      // Estratega espera 1 segundo al desplegarse, luego grita al aire agitando la bandera
+      setConjureStage(null);
+      timersRef.current.push(
+        setTimeout(() => setConjureStage("shouting"), 1000),
+        setTimeout(() => {
+          setConjureStage(null);
+          setAnimMode("idle");
+        }, 2300)
+      );
+    } else if (mode === "deploy" && selectedCard?.id === "medico_calmante") {
+      // Médic espera 1 segundo al desplegarse, luego alza su esfera con pulso verde
+      setConjureStage(null);
+      timersRef.current.push(
+        setTimeout(() => setMedicPulseVisible(true), 1000),
+        setTimeout(() => {
+          setMedicPulseVisible(false);
+          setAnimMode("idle");
+        }, 1950)
       );
     } else {
       setConjureStage(null);
@@ -165,20 +187,20 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
     ) {
       const impactMs =
         selectedCard.id === "mordida"
-          ? 320
+          ? 480
           : selectedCard.id === "cohete_fantastico"
-            ? 360
-            : 380;
+            ? 540
+            : 550;
       timersRef.current.push(
         setTimeout(() => setJuicioHit(true), impactMs),
         setTimeout(() => {
           setTrickPlaying(false);
           setJuicioHit(false);
-        }, 1350)
+        }, 1600)
       );
     } else {
       timersRef.current.push(
-        setTimeout(() => setTrickPlaying(false), 1150)
+        setTimeout(() => setTrickPlaying(false), 1450)
       );
     }
   };
@@ -332,7 +354,10 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
                   /* Vista previa con proporción real vertical de 1 línea del tablero */
                   <div className="flex justify-center py-1">
                     <div className="relative flex h-[286px] w-[166px] flex-col overflow-hidden rounded-xl border border-white/20 p-2 shadow-xl">
-                      <EnvironmentBackdrop cardId={selectedCard.id} />
+                      <EnvironmentBackdrop
+                        key={`env_${selectedCard.id}_${animKey}`}
+                        cardId={selectedCard.id}
+                      />
                       <div className="relative z-10 mb-1 flex items-center justify-between text-[10px] font-bold text-white/90">
                         <span className="truncate">{selectedCard.name}</span>
                         <span>{selectedCard.environmentConfig?.shortLabel}</span>
@@ -360,13 +385,17 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
                           </div>
                         )}
                         <div className="relative h-40 w-32">
-                          {animMode === "deploy" &&
+                          {medicPulseVisible &&
                             selectedCard.id === "medico_calmante" && (
                               <SlotTrickVfx cardId="medic_orb_pulse" />
                             )}
                           <BoardUnitCard
                             unit={makePreviewUnit(selectedCard)}
-                            isDeploying={animMode === "deploy"}
+                            isDeploying={
+                              animMode === "deploy" &&
+                              (selectedCard.id !== "medico_calmante" ||
+                                medicPulseVisible)
+                            }
                             conjureStage={conjureStage}
                             attackDirection={
                               animMode === "attack_up"
@@ -449,16 +478,18 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
                       </button>
                     ))}
                   </div>
-                ) : selectedCard.subcategory !== "ENTORNO" ? (
+                ) : (
                   <button
                     type="button"
                     onClick={triggerTrickAnim}
                     className="btn-cosmic mt-2.5 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 font-display text-xs font-extrabold uppercase tracking-wider"
                   >
                     <Play className="h-3.5 w-3.5 fill-white" />
-                    Probar animación
+                    {selectedCard.subcategory === "ENTORNO"
+                      ? "Probar colocación (1.5s)"
+                      : "Probar animación"}
                   </button>
-                ) : null}
+                )}
               </div>
             </div>
           )}

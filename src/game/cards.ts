@@ -330,7 +330,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
   // === TRUCO — SUBCATEGORÍA ENTORNO (4) ===
   env_grieta_sismica: {
     id: "env_grieta_sismica",
-    name: "Grieta Sísmica",
+    name: "Grieta",
     type: "TRUCO",
     subcategory: "ENTORNO",
     tier: "STANDARD",

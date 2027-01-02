@@ -61,6 +61,7 @@ interface BoardProps {
   dashedUnits: Record<string, boolean>;
   bonusAttackSlots: Record<string, "up" | "down">;
   conjuringUnits: Record<string, "returning" | "jumping" | "shouting">;
+  bastionPendingOffset?: Record<string, number>;
   damagePopups: Record<string, number>;
   activeVfx: ActiveTrickVfx[];
   drawBatch: DrawAnimBatch | null;
@@ -145,6 +146,7 @@ export function Board({
   dashedUnits,
   bonusAttackSlots,
   conjuringUnits,
+  bastionPendingOffset = {},
   damagePopups,
   activeVfx,
   drawBatch,
@@ -304,8 +306,13 @@ export function Board({
                   : ""
               }`}
             >
-              {/* Escenario visual del Entorno colocado en Col. 2, 3 o 4 */}
-              {activeEnv && <EnvironmentBackdrop cardId={activeEnv.cardId} />}
+              {/* Escenario visual del Entorno colocado en Col. 2, 3 o 4 (con animación 1.5s al colocarse) */}
+              {activeEnv && (
+                <EnvironmentBackdrop
+                  key={`${lane}_${activeEnv.cardId}_${activeEnv.placedBy}`}
+                  cardId={activeEnv.cardId}
+                />
+              )}
 
               {/* Ráfaga vertical celeste con copos al desplegar a Yeti */}
               {activeVfx
@@ -405,7 +412,11 @@ export function Board({
                       key={aiUnit.instanceId}
                       unit={aiUnit}
                       effectiveAttack={getEffectiveAttack(state, aiUnit)}
-                      effectiveHealth={getEffectiveHealth(state, aiUnit)}
+                      effectiveHealth={Math.max(
+                        0,
+                        getEffectiveHealth(state, aiUnit) -
+                          (bastionPendingOffset[aiUnit.instanceId] ?? 0)
+                      )}
                       isTargeted={
                         (aiSlotValid && !isGlobalTrickActive) ||
                         pendingJuicioTarget
@@ -491,7 +502,11 @@ export function Board({
                       key={humanUnit.instanceId}
                       unit={humanUnit}
                       effectiveAttack={getEffectiveAttack(state, humanUnit)}
-                      effectiveHealth={getEffectiveHealth(state, humanUnit)}
+                      effectiveHealth={Math.max(
+                        0,
+                        getEffectiveHealth(state, humanUnit) -
+                          (bastionPendingOffset[humanUnit.instanceId] ?? 0)
+                      )}
                       isTargeted={
                         (humanSlotValid && !isGlobalTrickActive) ||
                         pendingMove?.fromLane === lane

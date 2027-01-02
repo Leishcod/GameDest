@@ -232,6 +232,7 @@ export function createInitialGameState(options: CreateGameOptions): GameState {
     logs: [],
     handLimitNotices: [],
     conjureTriggers: [],
+    bastionHealEvents: [],
     nextUid: aiDeckBuild.nextUid + 1,
   };
 
@@ -504,6 +505,16 @@ function notifyHealEvent(state: GameState, healedCount: number): void {
       const bonus = u.onHealGainHealth * healedCount;
       u.health += bonus;
       u.maxHealth = Math.max(u.maxHealth, u.health);
+      state.bastionHealEvents.push({
+        id: allocUid(state, "bastion_h"),
+        owner: pid,
+        lane: i as LaneIndex,
+        instanceId: u.instanceId,
+        count: bonus,
+      });
+      if (state.bastionHealEvents.length > 10) {
+        state.bastionHealEvents.shift();
+      }
       addLog(
         state,
         `${u.name} (Col. ${i + 1}) gana +${bonus} Vida por curación → ${getEffectiveAttack(state, u)}/${getEffectiveHealth(state, u)}.`,
