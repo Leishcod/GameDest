@@ -257,6 +257,35 @@ export function TrickArtwork({
         );
 
       // === ENTORNOS ===
+      case "env_volcan":
+        return (
+          <g>
+            {/* Volcán con lava ardiente y chispas */}
+            <rect x="14" y="18" width="72" height="64" rx="12" fill="#291713" stroke={ink} strokeWidth="3.4" />
+            <polygon points="20,82 40,34 60,34 80,82" fill="#451a03" stroke={ink} strokeWidth="3" strokeLinejoin="round" />
+            <ellipse cx="50" cy="35" rx="11" ry="4.5" fill="#fbbf24" stroke="#f97316" strokeWidth="2.4" />
+            {/* Ríos de lava */}
+            <path d="M46 38 Q42 54 34 78 M54 38 Q58 56 64 78 M50 39 L50 64" fill="none" stroke="#f97316" strokeWidth="4.2" strokeLinecap="round" />
+            <path d="M46 38 Q42 54 34 78 M54 38 Q58 56 64 78" fill="none" stroke="#fde047" strokeWidth="1.8" strokeLinecap="round" />
+            <circle cx="43" cy="24" r="2.8" fill="#fbbf24" />
+            <circle cx="57" cy="22" r="2.4" fill="#f97316" />
+          </g>
+        );
+
+      case "env_lago_curativo":
+        return (
+          <g>
+            {/* Lago curativo turquesa cristalino con ondas de luz */}
+            <rect x="14" y="18" width="72" height="64" rx="12" fill="#083344" stroke={ink} strokeWidth="3.4" />
+            <ellipse cx="50" cy="54" rx="30" ry="20" fill="#06b6d4" stroke="#67e8f9" strokeWidth="2.4" />
+            <ellipse cx="50" cy="53" rx="20" ry="12" fill="#38bdf8" opacity="0.8" />
+            <ellipse cx="50" cy="52" rx="10" ry="5.5" fill="#cffafe" opacity="0.85" />
+            <path d="M28 40 Q50 32 72 40" fill="none" stroke="#a5f3fc" strokeWidth="2.2" strokeLinecap="round" opacity="0.7" />
+            <circle cx="34" cy="30" r="2.4" fill="#67e8f9" />
+            <circle cx="67" cy="32" r="2" fill="#a5f3fc" />
+          </g>
+        );
+
       case "env_grieta_sismica":
         return (
           <g>

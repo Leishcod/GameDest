@@ -261,8 +261,8 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
 
         {/* Contenido: en celular 1 columna de cartas a la izquierda + vista previa fija a la derecha */}
         <div className="grid min-h-0 flex-1 grid-cols-[84px_minmax(0,1fr)] gap-2 overflow-hidden sm:gap-5 lg:grid-cols-[minmax(0,1fr)_370px]">
-          {/* Lista de cartas: 1 carta por fila en columna izquierda en celular, grilla libre en desktop */}
-          <div className="flex flex-col items-center gap-2 overflow-y-auto p-1 lg:flex-row lg:flex-wrap lg:content-start lg:items-start lg:justify-start lg:gap-3 lg:p-2">
+          {/* Lista de cartas: 1 carta por fila en columna izquierda en celular, scroll fluido sin desborde horizontal */}
+          <div className="flex flex-col items-center gap-2 overflow-y-auto overflow-x-hidden overscroll-contain p-1 lg:flex-row lg:flex-wrap lg:content-start lg:items-start lg:justify-start lg:gap-3 lg:p-2">
             {filteredCards.map((card) => {
               const isSelected = selectedCard?.id === card.id;
               return (
@@ -479,7 +479,7 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
                       </button>
                     ))}
                   </div>
-                ) : (
+                ) : !selectedCard.nonDeckable ? (
                   <button
                     type="button"
                     onClick={triggerTrickAnim}
@@ -490,7 +490,7 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
                       ? "Probar colocación (1.5s)"
                       : "Probar animación"}
                   </button>
-                )}
+                ) : null}
               </div>
             </div>
           )}

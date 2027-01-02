@@ -14,14 +14,7 @@ import {
   PlayerId,
   PlayTarget,
 } from "@/game/types";
-import {
-  ArrowRightLeft,
-  Droplets,
-  Flame,
-  Layers,
-  Plus,
-  Sparkles,
-} from "lucide-react";
+import { ArrowRightLeft, Droplets, Plus, Sparkles } from "lucide-react";
 import { BoardUnitCard } from "./CardView";
 import { DrawAnimBatch, DrawOverlay } from "./DrawOverlay";
 import { EnvironmentBackdrop } from "./EnvironmentBackdrop";
@@ -73,6 +66,7 @@ interface BoardProps {
     effectiveAttack: number,
     effectiveHealth: number
   ) => void;
+  onInspectEnvironment?: (cardId: string, ownerLabel?: string) => void;
 }
 
 const ENV_LANE_STYLE: Record<
@@ -154,6 +148,7 @@ export function Board({
   onSelectMoveDestination,
   onSelectJuicioTarget,
   onInspectUnit,
+  onInspectEnvironment,
 }: BoardProps) {
   const isGlobalTrickActive = Boolean(
     activeCardId && validTargets?.canPlay && validTargets.anyBoardDrop
@@ -285,6 +280,26 @@ export function Board({
           const humanSlotValid = isSlotValid("human", lane) && !envDropTarget;
           const isMoveDest = Boolean(pendingMove && !humanUnit);
 
+          const laneEnvCardId = isVolcano
+            ? "env_volcan"
+            : isLake
+              ? "env_lago_curativo"
+              : activeEnv
+                ? activeEnv.cardId
+                : null;
+          const laneEnvOwnerLabel =
+            activeEnv && activeEnv.scope === "ALLY"
+              ? activeEnv.placedBy === "human"
+                ? "Tuyo"
+                : "IA"
+              : undefined;
+
+          const inspectThisEnv = () => {
+            if (laneEnvCardId && onInspectEnvironment) {
+              onInspectEnvironment(laneEnvCardId, laneEnvOwnerLabel);
+            }
+          };
+
           return (
             <div
               key={lane}
@@ -303,29 +318,34 @@ export function Board({
                   if (droppedId) onDropPlay(droppedId, { lane });
                 }
               }}
-              onClick={(e) => {
-                if (envDropTarget && activeCardId) {
-                  e.stopPropagation();
-                  onDropPlay(activeCardId, { lane });
+              onClick={() => {
+                if (!activeCardId && !pendingMove && !pendingJuicioTarget) {
+                  inspectThisEnv();
                 }
               }}
               className={`relative flex min-h-0 min-w-0 flex-col rounded-lg border p-1 backdrop-blur-md transition-[box-shadow,border-color] duration-200 sm:rounded-xl sm:p-2 ${laneBg} ${
+                laneEnvCardId ? "cursor-pointer" : ""
+              } ${
                 isCombatLane
                   ? "ring-2 ring-amber-400 shadow-[0_0_28px_rgba(251,191,36,0.38)]"
                   : ""
               } ${
                 envDropTarget
-                  ? "cursor-pointer ring-2 ring-[#c084fc] shadow-[0_0_26px_rgba(192,132,252,0.35)]"
+                  ? "ring-2 ring-[#c084fc] shadow-[0_0_26px_rgba(192,132,252,0.35)]"
                   : ""
               }`}
             >
-              {/* Escenario visual del Entorno colocado en Col. 2, 3 o 4 (con animación 1.5s al colocarse) */}
-              {activeEnv && (
+              {/* Escenario visual: Volcán (Col. 1), Lago Curativo (Col. 5) o Entorno central (sin encabezado de stats) */}
+              {isVolcano ? (
+                <EnvironmentBackdrop cardId="env_volcan" />
+              ) : isLake ? (
+                <EnvironmentBackdrop cardId="env_lago_curativo" />
+              ) : activeEnv ? (
                 <EnvironmentBackdrop
                   key={`${lane}_${activeEnv.cardId}_${activeEnv.placedBy}`}
                   cardId={activeEnv.cardId}
                 />
-              )}
+              ) : null}
 
               {/* Ráfaga vertical celeste con copos al desplegar a Yeti */}
               {activeVfx
@@ -339,56 +359,6 @@ export function Board({
                   />
                 ))}
 
-              {/* Encabezado limpio con dueño del entorno */}
-              <div className="relative z-10 mb-1 flex items-center justify-between gap-0.5 px-0.5 text-[9px] sm:mb-2 sm:gap-1 sm:text-xs">
-                {isVolcano ? (
-                  <>
-                    <span className="inline-flex items-center gap-0.5 font-display font-extrabold text-orange-200 sm:gap-1">
-                      <Flame className="h-3 w-3 text-orange-400 sm:h-4 sm:w-4" />
-                      <span className="hidden sm:inline">Volcán</span>
-                    </span>
-                    <span className="font-bold text-orange-300/95 sm:text-[11px]">
-                      +1/-1
-                    </span>
-                  </>
-                ) : isLake ? (
-                  <>
-                    <span className="inline-flex items-center gap-0.5 font-display font-extrabold text-cyan-200 sm:gap-1">
-                      <Droplets className="h-3 w-3 text-cyan-400 sm:h-4 sm:w-4" />
-                      <span className="hidden sm:inline">Lago</span>
-                    </span>
-                    <span className="font-bold text-cyan-300/95 sm:text-[11px]">
-                      +2
-                    </span>
-                  </>
-                ) : activeEnv ? (
-                  <>
-                    <span
-                      className={`inline-flex items-center gap-0.5 truncate font-display font-extrabold sm:gap-1 ${ENV_LANE_STYLE[activeEnv.accentColor].title}`}
-                      title={`${activeEnv.name} (${activeEnv.scope === "NEUTRAL" ? "Neutro" : activeEnv.placedBy === "human" ? "Tuyo" : "IA"})`}
-                    >
-                      <Layers className="hidden h-3.5 w-3.5 shrink-0 sm:inline" />
-                      <span className="truncate">{activeEnv.shortLabel}</span>
-                    </span>
-                    {activeEnv.scope === "ALLY" && (
-                      <span
-                        className={`shrink-0 rounded px-1 py-0.5 text-[8px] font-bold sm:px-1.5 sm:text-[11px] ${
-                          activeEnv.placedBy === "human"
-                            ? "bg-cyan-500/20 text-cyan-200"
-                            : "bg-rose-500/20 text-rose-200"
-                        }`}
-                      >
-                        {activeEnv.placedBy === "human" ? "Tú" : "IA"}
-                      </span>
-                    )}
-                  </>
-                ) : (
-                  <span className="mx-auto font-display text-[10px] font-bold text-slate-400 sm:text-xs">
-                    {envDropTarget ? "Entorno" : lane + 1}
-                  </span>
-                )}
-              </div>
-
               {/* Fila superior: IA (personaje libre sobre el carril) */}
               <div
                 data-drop-slot={`ai_${lane}`}
@@ -398,17 +368,14 @@ export function Board({
                   if (pendingJuicioTarget && aiUnit && onSelectJuicioTarget) {
                     e.stopPropagation();
                     onSelectJuicioTarget(lane);
-                  } else if (aiSlotValid && !isGlobalTrickActive && activeCardId) {
-                    e.stopPropagation();
-                    onDropPlay(activeCardId, { owner: "ai", lane });
                   }
                 }}
                 className={`relative z-10 flex min-h-[82px] min-w-0 flex-1 items-center justify-center rounded-lg p-0.5 transition-[border-color,background-color] duration-150 sm:min-h-[142px] sm:rounded-xl sm:p-1 ${
                   pendingJuicioTarget && aiUnit
                     ? "cursor-pointer border-2 border-dashed border-[#c084fc] bg-[#6c5ce7]/25 shadow-[inset_0_0_24px_rgba(192,132,252,0.35)]"
                     : aiSlotValid && !isGlobalTrickActive
-                      ? "cursor-pointer border border-dashed border-rose-400 bg-rose-500/20"
-                      : "bg-[#07070e]/20"
+                      ? "border border-dashed border-rose-400 bg-rose-500/20"
+                      : "bg-[#07070e]/15"
                 }`}
               >
                 {activeVfx
@@ -493,21 +460,14 @@ export function Board({
                   if (isMoveDest) {
                     e.stopPropagation();
                     onSelectMoveDestination(lane);
-                  } else if (
-                    humanSlotValid &&
-                    !isGlobalTrickActive &&
-                    activeCardId
-                  ) {
-                    e.stopPropagation();
-                    onDropPlay(activeCardId, { owner: "human", lane });
                   }
                 }}
                 className={`relative z-10 flex min-h-[82px] min-w-0 flex-1 items-center justify-center rounded-lg p-0.5 transition-[border-color,background-color,box-shadow] duration-150 sm:min-h-[142px] sm:rounded-xl sm:p-1 ${
                   isMoveDest
                     ? "cursor-pointer border border-dashed border-[#c084fc] bg-[#6c5ce7]/20 shadow-[inset_0_0_20px_rgba(192,132,252,0.28)]"
                     : humanSlotValid && !isGlobalTrickActive
-                      ? "cursor-pointer border border-dashed border-[#38bdf8] bg-[#38bdf8]/15 shadow-[inset_0_0_18px_rgba(56,189,248,0.2)]"
-                      : "bg-[#07070e]/20"
+                      ? "border border-dashed border-[#38bdf8] bg-[#38bdf8]/15 shadow-[inset_0_0_18px_rgba(56,189,248,0.2)]"
+                      : "bg-[#07070e]/15"
                 }`}
               >
                 {activeVfx

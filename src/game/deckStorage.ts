@@ -11,7 +11,7 @@ export interface SavedDecks {
 export function isDeckEligibleCard(cardId: string): boolean {
   const def = CARD_CATALOG[cardId];
   if (!def) return false;
-  return def.tier === "STANDARD" && def.id !== "drone_token";
+  return def.tier === "STANDARD" && def.id !== "drone_token" && !def.nonDeckable;
 }
 
 export function sanitizeDeckList(list: unknown): string[] {

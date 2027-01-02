@@ -327,7 +327,41 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     trickEffects: [{ kind: "DESTROY_TARGET_UNIT" }],
   },
 
-  // === TRUCO — SUBCATEGORÍA ENTORNO (4) ===
+  // === TRUCO — SUBCATEGORÍA ENTORNO (4 jugables + 2 fijos de mapa) ===
+  env_volcan: {
+    id: "env_volcan",
+    name: "Volcán",
+    type: "TRUCO",
+    subcategory: "ENTORNO",
+    tier: "STANDARD",
+    cost: 0,
+    nonDeckable: true,
+    description:
+      "Entorno Fijo (Col. 1): al inicio del combate, cada unidad aquí gana +1 Daño y pierde 1 Vida antes de atacar.",
+    accentColor: "amber",
+    environmentConfig: {
+      shortLabel: "+1/-1",
+      scope: "NEUTRAL",
+      effect: { kind: "COMBAT_START_DAMAGE_ALL", amount: 1 },
+    },
+  },
+  env_lago_curativo: {
+    id: "env_lago_curativo",
+    name: "Lago Curativo",
+    type: "TRUCO",
+    subcategory: "ENTORNO",
+    tier: "STANDARD",
+    cost: 0,
+    nonDeckable: true,
+    description:
+      "Entorno Fijo (Col. 5): al final del turno, cada unidad aquí gana +2 Vida (máximo 3 veces por unidad).",
+    accentColor: "cyan",
+    environmentConfig: {
+      shortLabel: "+2 HP",
+      scope: "NEUTRAL",
+      effect: { kind: "PASSIVE_ALLY_BUFF", attack: 0, health: 2 },
+    },
+  },
   env_grieta_sismica: {
     id: "env_grieta_sismica",
     name: "Grieta",

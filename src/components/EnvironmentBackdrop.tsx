@@ -14,6 +14,91 @@ interface EnvironmentBackdropProps {
  */
 export function EnvironmentBackdrop({ cardId }: EnvironmentBackdropProps) {
   switch (cardId) {
+    case "env_volcan":
+      return (
+        <div
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl bg-[#24110c]/90"
+          aria-hidden="true"
+        >
+          <svg
+            viewBox="0 0 160 340"
+            preserveAspectRatio="none"
+            className="h-full w-full"
+          >
+            {/* Roca volcánica basáltica */}
+            <rect width="160" height="340" fill="#2c1510" opacity="0.85" />
+            <polygon points="0,0 52,0 34,95 0,130" fill="#1c0d0a" opacity="0.7" />
+            <polygon points="160,0 108,0 128,110 160,150" fill="#1c0d0a" opacity="0.7" />
+            <polygon points="0,230 38,270 18,340 0,340" fill="#1c0d0a" opacity="0.75" />
+            <polygon points="160,210 120,265 144,340 160,340" fill="#1c0d0a" opacity="0.75" />
+            {/* Ríos de lava brillante */}
+            <path
+              d="M78 0 C64 55 98 110 72 170 C50 225 102 280 82 340"
+              fill="none"
+              stroke="#ea580c"
+              strokeWidth="22"
+              opacity="0.55"
+            />
+            <path
+              d="M78 0 C64 55 98 110 72 170 C50 225 102 280 82 340"
+              fill="none"
+              stroke="#f97316"
+              strokeWidth="11"
+              opacity="0.85"
+            />
+            <path
+              d="M78 0 C64 55 98 110 72 170 C50 225 102 280 82 340"
+              fill="none"
+              stroke="#fde047"
+              strokeWidth="3.5"
+              opacity="0.85"
+            />
+            {/* Cráteres / burbujas de magma */}
+            <circle cx="42" cy="148" r="10" fill="#f97316" opacity="0.45" />
+            <circle cx="118" cy="196" r="12" fill="#f97316" opacity="0.4" />
+            <circle cx="74" cy="90" r="4" fill="#fef08a" opacity="0.9" />
+            <circle cx="88" cy="242" r="4.5" fill="#fef08a" opacity="0.85" />
+          </svg>
+        </div>
+      );
+
+    case "env_lago_curativo":
+      return (
+        <div
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl bg-[#062836]/90"
+          aria-hidden="true"
+        >
+          <svg
+            viewBox="0 0 160 340"
+            preserveAspectRatio="none"
+            className="h-full w-full"
+          >
+            {/* Agua profunda cristalina */}
+            <rect width="160" height="340" fill="#083344" opacity="0.85" />
+            <ellipse cx="80" cy="88" rx="66" ry="52" fill="#06b6d4" opacity="0.32" />
+            <ellipse cx="80" cy="252" rx="66" ry="52" fill="#06b6d4" opacity="0.34" />
+            {/* Ondas luminosas de agua */}
+            <ellipse cx="80" cy="88" rx="46" ry="26" fill="none" stroke="#67e8f9" strokeWidth="2.5" opacity="0.45" />
+            <ellipse cx="80" cy="88" rx="26" ry="13" fill="#a5f3fc" opacity="0.28" />
+            <ellipse cx="80" cy="252" rx="46" ry="26" fill="none" stroke="#67e8f9" strokeWidth="2.5" opacity="0.45" />
+            <ellipse cx="80" cy="252" rx="26" ry="13" fill="#a5f3fc" opacity="0.28" />
+            {/* Reflejos verticales de corriente suave */}
+            <path
+              d="M36 28 Q52 60 38 96 M124 44 Q108 82 122 120 M40 200 Q56 238 42 280 M120 214 Q104 252 118 296"
+              fill="none"
+              stroke="#bae6fd"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              opacity="0.4"
+            />
+            {/* Brillos de agua */}
+            <circle cx="52" cy="140" r="3" fill="#cffafe" opacity="0.7" />
+            <circle cx="108" cy="184" r="3.5" fill="#cffafe" opacity="0.65" />
+            <circle cx="80" cy="170" r="2.5" fill="#67e8f9" opacity="0.8" />
+          </svg>
+        </div>
+      );
+
     case "env_grieta_sismica":
       return (
         <div

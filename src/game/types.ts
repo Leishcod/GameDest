@@ -94,6 +94,8 @@ export interface CardDefinition {
   /** Límites de daño efectivo del objetivo (ej. Mordida ≤ 4, Cohete Fantástico ≥ 4) */
   targetMaxAttack?: number;
   targetMinAttack?: number;
+  /** Cartas solo visuales / entornos fijos del tablero (no seleccionables en mazo ni conjurables) */
+  nonDeckable?: boolean;
   protection?: number;
   focus?: number;
   onHealGainHealth?: number;

@@ -122,6 +122,7 @@ export function GameClient() {
   const seenConjureTriggerIdsRef = useRef<Set<string>>(new Set());
   const seenBastionEventIdsRef = useRef<Set<string>>(new Set());
   const pendingDrawDelayMsRef = useRef<number>(0);
+  const bastionDelayMsRef = useRef<number>(1050);
 
   const holdLock = (ms: number) => {
     setActionLockCount((c) => c + 1);
@@ -207,7 +208,9 @@ export function GameClient() {
       } else if (def.id === "medico_calmante") {
         // Médic: al desplegarse en un entorno, espera 1 segundo, alza su esfera con pulso verde y luego cura a todos
         if (isLaneEnvironment(currentState, lane)) {
-          holdLock(1700);
+          holdLock(1750);
+          // Bastión Orbital espera 1 segundo DESPUÉS de que terminen de curarse todos los aliados
+          bastionDelayMsRef.current = 2300;
           const heals: Array<Omit<ActiveTrickVfx, "id">> = [
             { cardId: "heal_wave", owner: action.playerId, lane },
           ];
@@ -660,13 +663,18 @@ export function GameClient() {
     setCombatAnim(null);
   };
 
-  // Detectar eventos de curación de Bastión Orbital: frena todo el tablero y emite 1 pulso +1 HP por cada entidad curada
+  // Detectar eventos de curación de Bastión Orbital: espera 1s DESPUÉS de que se hayan curado
+  // y luego frena todo el tablero emitiendo 1 pulso +1 HP por cada entidad curada en armonía secuencial
   useEffect(() => {
     if (!state) return;
     const fresh = state.bastionHealEvents.filter(
       (ev) => !seenBastionEventIdsRef.current.has(ev.id)
     );
     if (fresh.length === 0) return;
+
+    const startDelay = bastionDelayMsRef.current;
+    bastionDelayMsRef.current = 1050;
+    const stepMs = 460;
 
     for (const ev of fresh) {
       seenBastionEventIdsRef.current.add(ev.id);
@@ -675,14 +683,11 @@ export function GameClient() {
         [ev.instanceId]: (prev[ev.instanceId] ?? 0) + ev.count,
       }));
 
-      // Cada curación emite un pulso verde +1 HP secuencial
-      const startDelay = 380;
-      const stepMs = 430;
       for (let step = 0; step < ev.count; step++) {
         setTimeout(() => {
           spawnVfx(
             [{ cardId: "bastion_pulse", owner: ev.owner, lane: ev.lane }],
-            400
+            430
           );
           setBastionPendingOffset((prev) => {
             const nextVal = (prev[ev.instanceId] ?? 1) - 1;
@@ -1242,6 +1247,9 @@ export function GameClient() {
                 effectiveHealth,
               })
             }
+            onInspectEnvironment={(cardId, ownerLabel) =>
+              setInspected({ kind: "ENVIRONMENT", cardId, ownerLabel })
+            }
           />
 
           <HealthBar
@@ -1257,17 +1265,9 @@ export function GameClient() {
           <Hand
             state={state}
             isLocked={isBoardLocked}
-            selectedCardId={selectedCardId}
-            onSelectCard={(inst) => {
-              if (isBoardLocked) return;
-              setSelectedCardId((prev) =>
-                prev === inst.instanceId ? null : inst.instanceId
-              );
-            }}
             onDragStart={(id) => {
               if (isBoardLocked) return;
               setDraggedCardId(id);
-              setSelectedCardId(null);
               setInspected(null);
             }}
             onDragEnd={() => setDraggedCardId(null)}
@@ -1275,7 +1275,6 @@ export function GameClient() {
             onTouchDragMove={handleTouchDragMove}
             onTouchDragEnd={handleTouchDragEnd}
             onInspectCard={(instance) => {
-              setSelectedCardId(null);
               setInspected({ kind: "HAND", instance });
             }}
             onPass={handlePass}

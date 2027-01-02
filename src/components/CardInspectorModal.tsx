@@ -23,6 +23,7 @@ import { TrickArtwork } from "./TrickArtwork";
 
 export type InspectedCardTarget =
   | { kind: "HAND"; instance: CardInstance }
+  | { kind: "ENVIRONMENT"; cardId: string; ownerLabel?: string }
   | {
       kind: "UNIT";
       unit: BoardUnit;
@@ -57,7 +58,11 @@ export function CardInspectorModal({
   }, [onClose]);
 
   const cardId =
-    target.kind === "HAND" ? target.instance.cardId : target.unit.cardId;
+    target.kind === "HAND"
+      ? target.instance.cardId
+      : target.kind === "ENVIRONMENT"
+        ? target.cardId
+        : target.unit.cardId;
   const def = getCardDefinition(cardId);
   const cost =
     target.kind === "HAND" ? getCardCost(target.instance) : def.cost;
@@ -66,11 +71,15 @@ export function CardInspectorModal({
   const attack =
     target.kind === "UNIT"
       ? target.effectiveAttack
-      : (def.attack ?? 0) + (target.instance.bonusAttack ?? 0);
+      : target.kind === "HAND"
+        ? (def.attack ?? 0) + (target.instance.bonusAttack ?? 0)
+        : (def.attack ?? 0);
   const health =
     target.kind === "UNIT"
       ? target.effectiveHealth
-      : (def.health ?? 0) + (target.instance.bonusHealth ?? 0);
+      : target.kind === "HAND"
+        ? (def.health ?? 0) + (target.instance.bonusHealth ?? 0)
+        : (def.health ?? 0);
 
   const protection =
     target.kind === "UNIT" ? target.unit.protection : (def.protection ?? 0);
@@ -84,15 +93,19 @@ export function CardInspectorModal({
       : null;
 
   const typeLabel =
-    def.tier === "ULTIMATE_TRUCO"
-      ? "Ultimate-Truco"
-      : def.tier === "APOYO_TRUCO"
-        ? "Apoyo-Truco"
-        : def.subcategory === "ENTORNO"
-          ? "Truco · Entorno"
-          : def.type === "PERSONAJE"
-            ? "Personaje"
-            : "Truco";
+    def.nonDeckable && def.subcategory === "ENTORNO"
+      ? "Entorno Fijo"
+      : def.tier === "ULTIMATE_TRUCO"
+        ? "Ultimate-Truco"
+        : def.tier === "APOYO_TRUCO"
+          ? "Apoyo-Truco"
+          : def.subcategory === "ENTORNO"
+            ? target.kind === "ENVIRONMENT" && target.ownerLabel
+              ? `Entorno · ${target.ownerLabel}`
+              : "Truco · Entorno"
+            : def.type === "PERSONAJE"
+              ? "Personaje"
+              : "Truco";
 
   return (
     <div

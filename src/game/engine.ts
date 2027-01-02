@@ -420,7 +420,8 @@ function conjureCards(
 ): void {
   const player = state.players[playerId];
   const pool = Object.values(CARD_CATALOG).filter((c) => {
-    if (c.tier !== "STANDARD" || c.id === "drone_token") return false;
+    if (c.tier !== "STANDARD" || c.id === "drone_token" || c.nonDeckable)
+      return false;
     if (filter === "PERSONAJE") return c.type === "PERSONAJE";
     if (filter === "TRUCO") return c.type === "TRUCO" && !c.subcategory;
     if (filter === "ENTORNO")

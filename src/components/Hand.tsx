@@ -9,8 +9,6 @@ import { HandCard } from "./CardView";
 interface HandProps {
   state: GameState;
   isLocked?: boolean;
-  selectedCardId?: string | null;
-  onSelectCard?: (instance: CardInstance) => void;
   onDragStart: (instanceId: string) => void;
   onDragEnd: () => void;
   onTouchDragStart?: (instance: CardInstance, x: number, y: number) => void;
@@ -23,8 +21,6 @@ interface HandProps {
 export function Hand({
   state,
   isLocked = false,
-  selectedCardId = null,
-  onSelectCard,
   onDragStart,
   onDragEnd,
   onTouchDragStart,
@@ -67,7 +63,7 @@ export function Hand({
           Mano ({hand.length}/{GAME_CONSTANTS.MAX_HAND_SIZE})
         </span>
         <span className="hidden truncate text-slate-300 sm:inline">
-          {selectedCardId ? "Toca una línea o la carta para info" : hint}
+          {hint}
         </span>
 
         {/* Botón PASAR compacto arriba de la mano en móvil (libera 100% del ancho para las cartas) */}
@@ -107,25 +103,17 @@ export function Hand({
               {hand.map((card) => {
                 const playable =
                   !isLocked && canPlayCard(state, "human", card.instanceId);
-                const isSelected = selectedCardId === card.instanceId;
                 return (
                   <HandCard
                     key={card.instanceId}
                     instance={card}
                     playable={playable}
-                    selected={isSelected}
                     onDragStart={onDragStart}
                     onDragEnd={onDragEnd}
                     onTouchDragStart={onTouchDragStart}
                     onTouchDragMove={onTouchDragMove}
                     onTouchDragEnd={onTouchDragEnd}
-                    onInspect={(inst) => {
-                      if (playable && onSelectCard && !isSelected) {
-                        onSelectCard(inst);
-                      } else {
-                        onInspectCard(inst);
-                      }
-                    }}
+                    onInspect={onInspectCard}
                   />
                 );
               })}

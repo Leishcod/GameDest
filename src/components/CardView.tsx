@@ -141,7 +141,7 @@ export function HandCard({
           ? "h-[102px] w-[72px] shrink-0"
           : "h-[74px] w-full"
       } ${
-        playable ? "touch-none" : ""
+        playable && onTouchDragStart ? "touch-none" : ""
       } ${
         selected
           ? "z-20 -translate-y-2 border-[#38bdf8] ring-2 ring-[#38bdf8] shadow-[0_0_24px_rgba(56,189,248,0.55)]"
