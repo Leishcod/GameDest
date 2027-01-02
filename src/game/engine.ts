@@ -333,6 +333,20 @@ export function getValidDropTargets(
     };
   }
 
+  if (targetType === "ANY_ENEMY_SLOT") {
+    const opp = getOpponent(playerId);
+    const slots: Array<{ owner: PlayerId; lane: LaneIndex }> = [];
+    for (let i = 0; i < GAME_CONSTANTS.BOARD_COLUMNS; i++) {
+      slots.push({ owner: opp, lane: i as LaneIndex });
+      slots.push({ owner: playerId, lane: i as LaneIndex });
+    }
+    return {
+      ...empty,
+      canPlay: true,
+      slots,
+    };
+  }
+
   if (targetType === "ALLY_UNIT_OR_HERO") {
     const slots: Array<{ owner: PlayerId; lane: LaneIndex }> = [];
     for (let i = 0; i < GAME_CONSTANTS.BOARD_COLUMNS; i++) {
@@ -1089,7 +1103,7 @@ function executeCardEffect(
         recordHandLimit(state, target.owner);
         addLog(
           state,
-          `Trampolín rebota a ${bounced.name} (Col. ${target.lane + 1}), pero ${targetPlayer.name} tiene la mano llena (8/8).`,
+          `Trampolín rebota a ${bounced.name} (Col. ${target.lane + 1}), pero ${targetPlayer.name} tiene la mano llena (${GAME_CONSTANTS.MAX_HAND_SIZE}/${GAME_CONSTANTS.MAX_HAND_SIZE}).`,
           "trick"
         );
       } else {

@@ -645,7 +645,7 @@
 }
 
 .animate-env-foot-glow {
-  animation: env-foot-glow 660ms ease-out both;
+  animation: env-foot-glow 440ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes thorn-spikes-rise {
@@ -947,7 +947,7 @@
 }
 
 .animate-green-pulse {
-  animation: green-pulse 1100ms ease-out forwards;
+  animation: green-pulse 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .animate-lightning-drop {
@@ -959,7 +959,7 @@
 }
 
 .animate-silver-flash {
-  animation: silver-flash 1150ms ease-out forwards;
+  animation: silver-flash 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .animate-smoke-bomb {
@@ -1089,7 +1089,7 @@
 }
 
 .animate-map-pulse {
-  animation: map-pulse 950ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: map-pulse 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .animate-gavel-slam {
@@ -1731,18 +1731,19 @@
     opacity: 0;
     transform: scale(0.35);
   }
-  56% {
-    opacity: 0.95;
-    transform: scale(1.15);
+  44% {
+    opacity: 1;
+    transform: scale(1.25);
   }
+  66%,
   100% {
     opacity: 0;
-    transform: scale(1.85);
+    transform: scale(1.9);
   }
 }
 
 .animate-descarga-pulse {
-  animation: descarga-pulse 1180ms ease-out forwards;
+  animation: descarga-pulse 1180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes meteor-splash-pulse {
@@ -1751,10 +1752,11 @@
     opacity: 0;
     transform: scale(0.3);
   }
-  52% {
-    opacity: 0.95;
-    transform: scale(1.8);
+  43% {
+    opacity: 1;
+    transform: scale(2.1);
   }
+  68%,
   100% {
     opacity: 0;
     transform: scale(4.2);
@@ -1762,7 +1764,7 @@
 }
 
 .animate-meteor-splash {
-  animation: meteor-splash-pulse 1250ms ease-out forwards;
+  animation: meteor-splash-pulse 1250ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 /* ===== MORDIDA: MANDÍBULA METÁLICA CERRÁNDOSE DE GOLPE ===== */

@@ -299,7 +299,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     description:
       "Inflinge 4 de daño a las unidades enemigas en la línea objetivo y en las líneas del costado.",
     accentColor: "crimson",
-    targetType: "ENEMY_UNIT",
+    targetType: "ANY_ENEMY_SLOT",
     trickEffects: [{ kind: "DAMAGE_ADJACENT_ENEMIES", amount: 4 }],
   },
   mordida: {

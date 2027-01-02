@@ -42,9 +42,11 @@ import {
   toggleSoundMuted,
 } from "@/game/sound";
 import {
+  ArrowRight,
   RotateCcw,
   ScrollText,
   ShieldAlert,
+  Swords,
   Trophy,
   Volume2,
   VolumeX,
@@ -64,9 +66,11 @@ import {
 import { HandCard } from "./CardView";
 import { ConjurationModal } from "./ConjurationModal";
 import { DrawAnimBatch, EnergyGainBatch } from "./DrawOverlay";
+import { getSupabaseBrowserClient } from "@/lib/supabaseBrowser";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Hand } from "./Hand";
 import { HealthBar } from "./HealthBar";
-import { StartScreen } from "./StartScreen";
+import { OnlineMatchSession, StartScreen } from "./StartScreen";
 import { ActiveTrickVfx } from "./TrickVfx";
 
 interface MatchConfig {
@@ -96,6 +100,9 @@ const LOG_TONE_CLASS: Record<LogTone, string> = {
 
 export function GameClient() {
   const [matchConfig, setMatchConfig] = useState<MatchConfig | null>(null);
+  const [onlineSession, setOnlineSession] = useState<OnlineMatchSession | null>(
+    null
+  );
   const [state, setState] = useState<GameState | null>(null);
   const [draggedCardId, setDraggedCardId] = useState<string | null>(null);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
@@ -159,6 +166,51 @@ export function GameClient() {
   const seenBastionEventIdsRef = useRef<Set<string>>(new Set());
   const pendingDrawDelayMsRef = useRef<number>(0);
   const bastionDelayMsRef = useRef<number>(1050);
+  const onlineVersionRef = useRef<number>(0);
+  const realtimeChannelRef = useRef<RealtimeChannel | null>(null);
+
+  /** Despacha una acción al motor local (VS IA) o al servidor autoritativo (1v1 Online) */
+  const dispatchAction = (action: GameAction) => {
+    if (!onlineSession) {
+      setState((prev) => (prev ? applyGameAction(prev, action) : prev));
+      return;
+    }
+
+    const expectedVersion = onlineVersionRef.current;
+    void fetch(`/api/matches/${onlineSession.code}/action`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        token: onlineSession.playerToken,
+        action,
+        expectedVersion,
+      }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            version?: number;
+            state?: GameState;
+            skipped?: boolean;
+          } | null
+        ) => {
+          if (!data || !data.state) return;
+          if (data.version !== undefined && data.version >= onlineVersionRef.current) {
+            onlineVersionRef.current = data.version;
+            setState(data.state);
+            if (!data.skipped && realtimeChannelRef.current) {
+              void realtimeChannelRef.current.send({
+                type: "broadcast",
+                event: "match_sync",
+                payload: { version: data.version },
+              });
+            }
+          }
+        }
+      )
+      .catch(() => {});
+  };
 
   useEffect(() => {
     setSoundMutedState(isSoundMuted());
@@ -259,27 +311,21 @@ export function GameClient() {
                   : 1000;
         triggerPlayVisuals(currentState, action);
         // 1) Invocar el personaje primero sin aplicar su habilidad todavía
-        setState((prev) =>
-          prev ? applyGameAction(prev, { ...action, deferOnPlay: true }) : prev
-        );
+        dispatchAction({ ...action, deferOnPlay: true });
         // 2) Ejecutar la habilidad justo en el impacto/instante de la animación
         setTimeout(() => {
-          setState((prev) =>
-            prev
-              ? applyGameAction(prev, {
-                  type: "TRIGGER_ON_PLAY",
-                  playerId: action.playerId,
-                  lane,
-                  cardId: def.id,
-                })
-              : prev
-          );
+          dispatchAction({
+            type: "TRIGGER_ON_PLAY",
+            playerId: action.playerId,
+            lane,
+            cardId: def.id,
+          });
         }, onPlayDelayMs);
         return;
       }
 
       triggerPlayVisuals(currentState, action);
-      setState((prev) => (prev ? applyGameAction(prev, action) : prev));
+      dispatchAction(action);
       return;
     }
 
@@ -331,10 +377,10 @@ export function GameClient() {
       triggerPlayVisuals(currentState, action);
       if (impactDelay > 0) {
         setTimeout(() => {
-          setState((prev) => (prev ? applyGameAction(prev, action) : prev));
+          dispatchAction(action);
         }, impactDelay);
       } else {
-        setState((prev) => (prev ? applyGameAction(prev, action) : prev));
+        dispatchAction(action);
       }
     }, 750);
   };
@@ -955,6 +1001,7 @@ export function GameClient() {
   }, [state]);
 
   const handleStartGame = (config: MatchConfig) => {
+    setOnlineSession(null);
     setMatchConfig(config);
     // Iniciar con sets vacíos para animar el robo de las 4 cartas iniciales + "+1 ENERGÍA" a ambos lados
     prevHandIdsRef.current = { human: new Set(), ai: new Set() };
@@ -982,6 +1029,125 @@ export function GameClient() {
       ai: GAME_CONSTANTS.INITIAL_HP,
     };
   };
+
+  const handleStartOnlineMatch = (session: OnlineMatchSession) => {
+    setMatchConfig(null);
+    setOnlineSession(session);
+    onlineVersionRef.current = session.version;
+    prevHandIdsRef.current = { human: new Set(), ai: new Set() };
+    prevTurnRef.current = session.initialState.turn;
+    pendingEnergyGainRef.current = {
+      human: GAME_CONSTANTS.INITIAL_ENERGY,
+      ai: GAME_CONSTANTS.INITIAL_ENERGY,
+    };
+    seenLimitIdsRef.current.clear();
+    seenConjureTriggerIdsRef.current.clear();
+    seenBastionEventIdsRef.current.clear();
+    pendingDrawDelayMsRef.current = 0;
+    setDrawBatch(null);
+    setEnergyBatch(null);
+    setHiddenHandIds([]);
+    setConjuringUnits({});
+    setBastionPendingOffset({});
+    setState(session.initialState);
+    setDraggedCardId(null);
+    setSelectedCardId(null);
+    setInspected(null);
+    setCombatAnim(null);
+    prevHpRef.current = {
+      human: session.initialState.players.human.hp,
+      ai: session.initialState.players.ai.hp,
+    };
+  };
+
+  // Suscripción Supabase Realtime (Broadcast) + sondeo de respaldo para partidas 1v1 Online
+  useEffect(() => {
+    if (!onlineSession) {
+      realtimeChannelRef.current = null;
+      return;
+    }
+
+    let cancelled = false;
+
+    const syncFromServer = async () => {
+      try {
+        const res = await fetch(
+          `/api/matches/${onlineSession.code}?token=${encodeURIComponent(
+            onlineSession.playerToken
+          )}`
+        );
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          version?: number;
+          state?: GameState | null;
+          lastEvent?: {
+            version: number;
+            actor: PlayerId;
+            action: GameAction;
+            cardId?: string;
+          } | null;
+        };
+        if (
+          !cancelled &&
+          data.state &&
+          data.version !== undefined &&
+          data.version > onlineVersionRef.current
+        ) {
+          onlineVersionRef.current = data.version;
+          // Si el rival lanzó un truco, mostrar su efecto visual en el tablero local
+          if (
+            data.lastEvent &&
+            data.lastEvent.actor === "ai" &&
+            data.lastEvent.action.type === "PLAY_CARD" &&
+            data.lastEvent.cardId
+          ) {
+            const def = getCardDefinition(data.lastEvent.cardId);
+            if (def.type === "TRUCO") {
+              playTrickPreview();
+              const t = data.lastEvent.action.target;
+              if (def.subcategory === "ENTORNO" && t?.lane !== undefined) {
+                playEnvPlace();
+              } else if (t?.owner !== undefined && t.lane !== undefined) {
+                spawnVfx(
+                  [{ cardId: def.id, owner: t.owner, lane: t.lane }],
+                  1050
+                );
+              } else {
+                spawnVfx([{ cardId: def.id }], 1150);
+              }
+            }
+          }
+          setState(data.state);
+        }
+      } catch {
+        // ignorar errores temporales de red
+      }
+    };
+
+    const supabase = getSupabaseBrowserClient();
+    const channel = supabase
+      ? supabase
+          .channel(`match:${onlineSession.code}`)
+          .on("broadcast", { event: "match_sync" }, () => {
+            void syncFromServer();
+          })
+          .subscribe()
+      : null;
+    realtimeChannelRef.current = channel;
+
+    const pollInterval = setInterval(() => {
+      void syncFromServer();
+    }, 2500);
+
+    return () => {
+      cancelled = true;
+      clearInterval(pollInterval);
+      if (supabase && channel) {
+        void supabase.removeChannel(channel);
+      }
+      realtimeChannelRef.current = null;
+    };
+  }, [onlineSession]);
 
   const handleRematch = () => {
     if (!matchConfig) return;
@@ -1012,6 +1178,7 @@ export function GameClient() {
   };
 
   const handleBackToSetup = () => {
+    setOnlineSession(null);
     setState(null);
     setDraggedCardId(null);
     setInspected(null);
@@ -1061,9 +1228,9 @@ export function GameClient() {
     }
   }, [state]);
 
-  // Turnos de la IA (con pausa legible entre cartas y respetando bloqueo global)
+  // Turnos de la IA (solo en modo VS IA; en 1v1 Online el rival es un jugador real)
   useEffect(() => {
-    if (!state || state.phase === "GAME_OVER") return;
+    if (onlineSession || !state || state.phase === "GAME_OVER") return;
 
     if (state.conjurationPause?.playerId === "ai") {
       if (
@@ -1222,9 +1389,9 @@ export function GameClient() {
         }
 
         const envTimer = setTimeout(() => {
-          setState((prev) =>
-            prev ? applyGameAction(prev, { type: "STEP_COMBAT" }) : prev
-          );
+          if (!onlineSession || onlineSession.role === "human") {
+            dispatchAction({ type: "STEP_COMBAT" });
+          }
         }, 620);
         return () => clearTimeout(envTimer);
       }
@@ -1287,9 +1454,9 @@ export function GameClient() {
 
         resolveTimer = setTimeout(() => {
           setCombatAnim(null);
-          setState((prev) =>
-            prev ? applyGameAction(prev, { type: "STEP_COMBAT" }) : prev
-          );
+          if (!onlineSession || onlineSession.role === "human") {
+            dispatchAction({ type: "STEP_COMBAT" });
+          }
         }, animDuration);
       }, preDelay);
 
@@ -1314,16 +1481,21 @@ export function GameClient() {
 
     const endTimer = setTimeout(() => {
       setCombatAnim(null);
-      setState((prev) =>
-        prev ? applyGameAction(prev, { type: "STEP_COMBAT" }) : prev
-      );
+      if (!onlineSession || onlineSession.role === "human") {
+        dispatchAction({ type: "STEP_COMBAT" });
+      }
     }, 850);
 
     return () => clearTimeout(endTimer);
-  }, [state, isBoardLocked]);
+  }, [state, isBoardLocked, onlineSession]);
 
   if (!state) {
-    return <StartScreen onStartGame={handleStartGame} />;
+    return (
+      <StartScreen
+        onStartGame={handleStartGame}
+        onStartOnlineMatch={handleStartOnlineMatch}
+      />
+    );
   }
 
   const handlePlayCard = (instanceId: string, target?: PlayTarget) => {
@@ -1379,11 +1551,7 @@ export function GameClient() {
     setDraggedCardId(null);
     setSelectedCardId(null);
     setPendingMove(null);
-    setState((prev) =>
-      prev
-        ? applyGameAction(prev, { type: "PASS_PHASE", playerId: "human" })
-        : prev
-    );
+    dispatchAction({ type: "PASS_PHASE", playerId: "human" });
   };
 
   const handleResolveConjuration = (choice: ConjurationChoice) => {
@@ -1418,9 +1586,7 @@ export function GameClient() {
         setTimeout(() => {
           spawnVfx([{ cardId: "ult_juicio", owner: "ai", lane }], 920);
           setTimeout(() => {
-            setState((prev) =>
-              prev ? applyGameAction(prev, resolveAction) : prev
-            );
+            dispatchAction(resolveAction);
           }, 380);
         }, 750);
         return;
@@ -1429,9 +1595,7 @@ export function GameClient() {
         spawnVfx([{ cardId: `preview:${ultId}` }], 750);
         setTimeout(() => {
           spawnVfx([{ cardId: ultId }], 1050);
-          setState((prev) =>
-            prev ? applyGameAction(prev, resolveAction) : prev
-          );
+          dispatchAction(resolveAction);
         }, 750);
         return;
       }
@@ -1444,15 +1608,13 @@ export function GameClient() {
           pendingDrawDelayMsRef.current = 1000;
           pendingEnergyGainRef.current = { human: 2 };
           spawnVfx([{ cardId: supId }], 1050);
-          setState((prev) =>
-            prev ? applyGameAction(prev, resolveAction) : prev
-          );
+          dispatchAction(resolveAction);
         }, 750);
         return;
       }
     }
 
-    setState((prev) => (prev ? applyGameAction(prev, resolveAction) : prev));
+    dispatchAction(resolveAction);
   };
 
   const handleSelectJuicioTarget = (lane: LaneIndex) => {
@@ -1550,6 +1712,11 @@ export function GameClient() {
             <span className="rounded-md bg-white/[0.07] px-1.5 py-0.5 font-display text-xs font-extrabold text-slate-200 sm:px-2 sm:text-sm">
               T{state.turn}
             </span>
+            {onlineSession && (
+              <span className="hidden rounded-md border border-[#38bdf8]/40 bg-[#38bdf8]/15 px-2 py-0.5 font-mono text-[11px] font-bold text-sky-200 sm:inline">
+                Sala {onlineSession.code}
+              </span>
+            )}
           </div>
 
           {/* Indicador compacto de turno activo */}
@@ -1566,7 +1733,9 @@ export function GameClient() {
               ? "Combate"
               : state.activePlayer === "human"
                 ? "Tu turno"
-                : "Turno IA"}
+                : onlineSession
+                  ? "Turno Rival"
+                  : "Turno IA"}
           </span>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
@@ -1704,51 +1873,98 @@ export function GameClient() {
             onDropHeal={(id) => handlePlayCard(id, { hero: "human" })}
           />
 
-          {/* Stepper de las 4 Fases del Turno debajo de la cinta de información (Celular y PC) */}
-          <div className="cosmic-panel flex shrink-0 items-center justify-center gap-1 rounded-xl px-2 py-1 sm:gap-2 sm:px-4 sm:py-1.5">
-            {PHASE_STEPS.map((step, idx) => {
-              const active = state.phase === step.id;
-              const currentIdx = PHASE_STEPS.findIndex(
-                (s) => s.id === state.phase
-              );
-              const passed = currentIdx > idx;
-              return (
-                <div key={step.id} className="flex items-center gap-1 sm:gap-2">
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 font-display text-[10px] font-extrabold transition-all duration-150 sm:px-3 sm:py-0.5 sm:text-xs ${
-                      active
-                        ? step.id === "COMBAT"
-                          ? "bg-amber-500/25 text-amber-200 ring-1 ring-amber-400/70 shadow-[0_0_12px_rgba(251,191,36,0.3)]"
-                          : "bg-[#6c5ce7]/35 text-white ring-1 ring-[#c084fc]/75 shadow-[0_0_12px_rgba(192,132,252,0.3)]"
-                        : passed
-                          ? "text-slate-400"
-                          : "text-slate-500"
-                    }`}
-                  >
+          {/* Stepper de las 4 Fases del Turno debajo de la cinta de información (+ botón PASAR en PC) */}
+          <div className="cosmic-panel flex shrink-0 items-center justify-center gap-1 rounded-xl px-2 py-1 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:px-3 sm:py-1.5">
+            <div className="hidden sm:block" />
+            <div className="flex items-center justify-center gap-1 sm:gap-2">
+              {PHASE_STEPS.map((step, idx) => {
+                const active = state.phase === step.id;
+                const currentIdx = PHASE_STEPS.findIndex(
+                  (s) => s.id === state.phase
+                );
+                const passed = currentIdx > idx;
+                return (
+                  <div key={step.id} className="flex items-center gap-1 sm:gap-2">
                     <span
-                      className={`h-1.5 w-1.5 rounded-full ${
+                      className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 font-display text-[10px] font-extrabold transition-all duration-150 sm:px-3 sm:py-0.5 sm:text-xs ${
                         active
                           ? step.id === "COMBAT"
-                            ? "bg-amber-300"
-                            : "bg-[#c084fc]"
+                            ? "bg-amber-500/25 text-amber-200 ring-1 ring-amber-400/70 shadow-[0_0_12px_rgba(251,191,36,0.3)]"
+                            : "bg-[#6c5ce7]/35 text-white ring-1 ring-[#c084fc]/75 shadow-[0_0_12px_rgba(192,132,252,0.3)]"
                           : passed
-                            ? "bg-emerald-400/70"
-                            : "bg-slate-600"
+                            ? "text-slate-400"
+                            : "text-slate-500"
                       }`}
-                    />
-                    {step.label}
+                    >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          active
+                            ? step.id === "COMBAT"
+                              ? "bg-amber-300"
+                              : "bg-[#c084fc]"
+                            : passed
+                              ? "bg-emerald-400/70"
+                              : "bg-slate-600"
+                        }`}
+                      />
+                      {step.label}
+                    </span>
+                    {idx < PHASE_STEPS.length - 1 && (
+                      <span
+                        className={`h-px w-2.5 sm:w-6 ${
+                          passed ? "bg-emerald-400/50" : "bg-white/12"
+                        }`}
+                        aria-hidden="true"
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Botón PASAR integrado en la barra de fases para PC */}
+            <div className="hidden items-center justify-end sm:flex">
+              {state.phase === "COMBAT" ? (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-500/15 px-3 py-1 font-display text-xs font-extrabold uppercase tracking-wider text-amber-300">
+                  <Swords className="h-3.5 w-3.5 animate-pulse" />
+                  Combate
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={
+                    state.activePlayer !== "human" ||
+                    state.conjurationPause !== null ||
+                    isBoardLocked ||
+                    state.phase === "GAME_OVER"
+                  }
+                  onClick={handlePass}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-1 font-display text-xs font-extrabold uppercase tracking-wider ${
+                    state.activePlayer === "human" &&
+                    state.conjurationPause === null &&
+                    !isBoardLocked &&
+                    state.phase !== "GAME_OVER"
+                      ? "btn-cosmic cursor-pointer"
+                      : "cursor-not-allowed border border-white/10 bg-white/[0.04] text-slate-500"
+                  }`}
+                >
+                  <span>
+                    {state.activePlayer === "human" &&
+                    state.conjurationPause === null &&
+                    !isBoardLocked &&
+                    state.phase !== "GAME_OVER"
+                      ? "Pasar"
+                      : "Turno IA"}
                   </span>
-                  {idx < PHASE_STEPS.length - 1 && (
-                    <span
-                      className={`h-px w-2.5 sm:w-6 ${
-                        passed ? "bg-emerald-400/50" : "bg-white/12"
-                      }`}
-                      aria-hidden="true"
-                    />
-                  )}
-                </div>
-              );
-            })}
+                  {state.activePlayer === "human" &&
+                    state.conjurationPause === null &&
+                    !isBoardLocked &&
+                    state.phase !== "GAME_OVER" && (
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    )}
+                </button>
+              )}
+            </div>
           </div>
 
           <Hand

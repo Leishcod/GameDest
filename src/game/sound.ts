@@ -150,7 +150,7 @@ export function playCardDraw(count = 1): void {
   }
 }
 
-/** 2. Aviso de límite de mano 8/8 */
+/** 2. Aviso de límite de mano (10/10) */
 export function playHandLimit(): void {
   const ctx = getCtx();
   if (!ctx) return;

@@ -136,7 +136,7 @@ export function HandCard({
         onTouchDragEnd(t.clientX, t.clientY);
       }}
       onClick={() => onInspect(instance)}
-      className={`group relative flex select-none flex-col justify-between overflow-hidden rounded-xl border bg-gradient-to-b from-[#1a1730] via-[#110f22] to-[#0a0914] p-1 shadow-lg transition-[transform,border-color,box-shadow,opacity] duration-200 ease-out sm:h-[164px] sm:w-[114px] sm:shrink-0 sm:rounded-2xl sm:p-2 ${
+      className={`group relative flex select-none flex-col justify-between overflow-hidden rounded-xl border bg-gradient-to-b from-[#1a1730] via-[#110f22] to-[#0a0914] p-1 shadow-lg transition-[transform,border-color,box-shadow,opacity] duration-200 ease-out sm:h-[134px] sm:w-[94px] sm:shrink-0 sm:rounded-2xl sm:p-1.5 ${
         forcePortrait
           ? "h-[102px] w-[72px] shrink-0"
           : "h-[74px] w-full"
@@ -170,7 +170,7 @@ export function HandCard({
         {def.type === "PERSONAJE" ? (
           <CharacterSprite
             cardId={def.id}
-            className={`drop-shadow-[0_6px_10px_rgba(0,0,0,0.65)] transition-transform duration-200 group-hover:scale-105 sm:h-[74px] sm:w-[74px] ${
+            className={`drop-shadow-[0_6px_10px_rgba(0,0,0,0.65)] transition-transform duration-200 group-hover:scale-105 sm:h-[60px] sm:w-[60px] ${
               forcePortrait
                 ? "h-[50px] w-[50px]"
                 : "absolute inset-0 m-auto h-[60px] w-[60px] sm:static"
@@ -179,7 +179,7 @@ export function HandCard({
         ) : (
           <TrickArtwork
             cardId={def.id}
-            className={`drop-shadow-[0_6px_10px_rgba(0,0,0,0.65)] transition-transform duration-200 group-hover:scale-105 sm:h-[68px] sm:w-[68px] sm:translate-y-0 ${
+            className={`drop-shadow-[0_6px_10px_rgba(0,0,0,0.65)] transition-transform duration-200 group-hover:scale-105 sm:h-[54px] sm:w-[54px] sm:translate-y-0 ${
               forcePortrait
                 ? "h-[46px] w-[46px]"
                 : "absolute inset-0 m-auto h-[50px] w-[50px] -translate-y-1 sm:static"

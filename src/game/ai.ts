@@ -191,6 +191,26 @@ export function chooseNextAIAction(state: GameState): GameAction | null {
         }
       } else {
         for (const slot of valid.slots) {
+          const hasSplash = def.trickEffects?.some(
+            (e) => e.kind === "DAMAGE_ADJACENT_ENEMIES"
+          );
+          if (hasSplash) {
+            if (slot.owner !== "human") continue;
+            let hits = 0;
+            for (const l of [slot.lane - 1, slot.lane, slot.lane + 1]) {
+              if (l >= 0 && l < 5 && state.board.human[l]) hits++;
+            }
+            const score = hits >= 2 ? 12 + hits * 6 : hits === 1 ? 5 : -10;
+            if (score > bestScore) {
+              bestScore = score;
+              bestMove = {
+                instanceId: card.instanceId,
+                target: { owner: "human", lane: slot.lane as LaneIndex },
+              };
+            }
+            continue;
+          }
+
           const unit = state.board[slot.owner][slot.lane];
           if (!unit) continue;
 
@@ -316,7 +336,7 @@ export function chooseAIConjuration(state: GameState): ConjurationChoice {
       }
       return { action: "CAST_ULTIMATE", targetLane: bestLane };
     }
-    if (allyUnits >= 1 || state.players.ai.hand.length <= 6) {
+    if (allyUnits >= 1 || state.players.ai.hand.length <= GAME_CONSTANTS.MAX_HAND_SIZE - 2) {
       return { action: "CAST_SUPPORT" };
     }
     return { action: "SAVE_BOTH" };

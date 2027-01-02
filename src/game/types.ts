@@ -20,6 +20,7 @@ export type TrickTargetType =
   | "ALLY_UNIT"
   | "ENEMY_UNIT"
   | "ANY_UNIT"
+  | "ANY_ENEMY_SLOT"
   | "ALLY_UNIT_OR_HERO"
   | "CENTRAL_LANE";
 
