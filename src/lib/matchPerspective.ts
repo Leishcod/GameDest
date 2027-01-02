@@ -42,6 +42,11 @@ function flipAction(action: GameAction): GameAction {
         ...action,
         playerId: flipId(action.playerId),
       };
+    case "FORFEIT":
+      return {
+        ...action,
+        playerId: flipId(action.playerId),
+      };
     case "STEP_COMBAT":
       return action;
   }

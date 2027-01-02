@@ -66,13 +66,22 @@ export async function POST(
       );
     }
 
-    // Guardar cardId jugado antes de mutar para que el rival pueda animar su vista previa
+    // Guardar cardId jugado antes de mutar para que el rival pueda animar su vista previa 0.75s y VFX
     let playedCardId: string | undefined;
     if (serverAction.type === "PLAY_CARD") {
       const card = currentState.players[serverAction.playerId].hand.find(
         (c) => c.instanceId === serverAction.instanceId
       );
       playedCardId = card?.cardId;
+    } else if (
+      serverAction.type === "RESOLVE_CONJURATION" &&
+      currentState.conjurationPause
+    ) {
+      if (serverAction.choice.action === "CAST_ULTIMATE") {
+        playedCardId = currentState.conjurationPause.ultimateCardId;
+      } else if (serverAction.choice.action === "CAST_SUPPORT") {
+        playedCardId = currentState.conjurationPause.supportCardId;
+      }
     }
 
     // En STEP_COMBAT, verificar versión esperada para evitar doble paso simultáneo

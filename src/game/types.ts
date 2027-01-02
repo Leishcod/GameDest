@@ -225,7 +225,7 @@ export interface GameState {
   combat: CombatProgress;
   conjurationPause: ConjurationPauseState | null;
   winner: PlayerId | null;
-  winReason: "HP_ZERO" | "DECK_OUT" | null;
+  winReason: "HP_ZERO" | "DECK_OUT" | "FORFEIT" | null;
   logs: GameLogEntry[];
   /** Avisos recientes cuando un jugador intenta robar/conjurar con 8 cartas en mano */
   handLimitNotices: Array<{ id: string; playerId: PlayerId }>;
@@ -273,4 +273,8 @@ export type GameAction =
       type: "RESOLVE_CONJURATION";
       playerId: PlayerId;
       choice: ConjurationChoice;
+    }
+  | {
+      type: "FORFEIT";
+      playerId: PlayerId;
     };

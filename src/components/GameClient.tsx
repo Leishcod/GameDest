@@ -118,6 +118,7 @@ export function GameClient() {
     dragging: boolean;
   } | null>(null);
   const [showLogsMobile, setShowLogsMobile] = useState(false);
+  const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
   const [inspected, setInspected] = useState<InspectedCardTarget | null>(null);
   const [combatAnim, setCombatAnim] = useState<CombatAnimState | null>(null);
   const [pendingMove, setPendingMove] = useState<PendingMoveState | null>(null);
@@ -169,12 +170,15 @@ export function GameClient() {
   const onlineVersionRef = useRef<number>(0);
   const realtimeChannelRef = useRef<RealtimeChannel | null>(null);
 
-  /** Despacha una acción al motor local (VS IA) o al servidor autoritativo (1v1 Online) */
+  /** Despacha una acción al motor local (VS IA) o optimista + servidor autoritativo (1v1 Online) */
   const dispatchAction = (action: GameAction) => {
     if (!onlineSession) {
       setState((prev) => (prev ? applyGameAction(prev, action) : prev));
       return;
     }
+
+    // Actualización optimista inmediata (0ms de lag percibido al jugar o pasar fase)
+    setState((prev) => (prev ? applyGameAction(prev, action) : prev));
 
     const expectedVersion = onlineVersionRef.current;
     void fetch(`/api/matches/${onlineSession.code}/action`, {
@@ -198,8 +202,10 @@ export function GameClient() {
           if (!data || !data.state) return;
           if (data.version !== undefined && data.version >= onlineVersionRef.current) {
             onlineVersionRef.current = data.version;
-            setState(data.state);
-            if (!data.skipped && realtimeChannelRef.current) {
+            // Reconciliar solo si cambió la versión para no interrumpir animaciones en curso
+            if (data.skipped) {
+              setState(data.state);
+            } else if (realtimeChannelRef.current) {
               void realtimeChannelRef.current.send({
                 type: "broadcast",
                 event: "match_sync",
@@ -1094,30 +1100,142 @@ export function GameClient() {
           data.version > onlineVersionRef.current
         ) {
           onlineVersionRef.current = data.version;
-          // Si el rival lanzó un truco, mostrar su efecto visual en el tablero local
+          const nextOnlineState = data.state;
+
+          // Si el rival jugó un truco (desde mano o Conjuración 10 HP), reproducir primero
+          // la carta de truco 0.75s encima del objetivo y luego la animación + actualización de estado
+          const ev = data.lastEvent;
           if (
-            data.lastEvent &&
-            data.lastEvent.actor === "ai" &&
-            data.lastEvent.action.type === "PLAY_CARD" &&
-            data.lastEvent.cardId
+            ev &&
+            ev.actor === "ai" &&
+            ev.cardId &&
+            (ev.action.type === "PLAY_CARD" ||
+              ev.action.type === "RESOLVE_CONJURATION")
           ) {
-            const def = getCardDefinition(data.lastEvent.cardId);
+            const def = getCardDefinition(ev.cardId);
             if (def.type === "TRUCO") {
-              playTrickPreview();
-              const t = data.lastEvent.action.target;
-              if (def.subcategory === "ENTORNO" && t?.lane !== undefined) {
-                playEnvPlace();
-              } else if (t?.owner !== undefined && t.lane !== undefined) {
-                spawnVfx(
-                  [{ cardId: def.id, owner: t.owner, lane: t.lane }],
-                  1050
-                );
-              } else {
-                spawnVfx([{ cardId: def.id }], 1150);
+              let targetOwner: PlayerId | undefined;
+              let targetLane: LaneIndex | undefined;
+
+              if (ev.action.type === "PLAY_CARD") {
+                targetOwner = ev.action.target?.owner;
+                targetLane = ev.action.target?.lane;
+              } else if (
+                ev.action.type === "RESOLVE_CONJURATION" &&
+                ev.action.choice.action === "CAST_ULTIMATE" &&
+                ev.action.choice.targetLane !== undefined
+              ) {
+                targetOwner = "human";
+                targetLane = ev.action.choice.targetLane;
               }
+
+              let previewVfx: Omit<ActiveTrickVfx, "id"> = {
+                cardId: `preview:${def.id}`,
+              };
+              let effectVfx: Omit<ActiveTrickVfx, "id"> | null = {
+                cardId: def.id,
+              };
+
+              if (def.subcategory === "ENTORNO" && targetLane !== undefined) {
+                previewVfx = { cardId: `preview:${def.id}`, lane: targetLane };
+                effectVfx = null;
+              } else if (def.id === "meteoro" && targetLane !== undefined) {
+                previewVfx = {
+                  cardId: `preview:${def.id}`,
+                  owner: "human",
+                  lane: targetLane,
+                };
+                effectVfx = {
+                  cardId: "meteoro",
+                  owner: "human",
+                  lane: targetLane,
+                };
+              } else if (def.id === "hierrizar") {
+                const l = targetLane ?? 2;
+                previewVfx = {
+                  cardId: `preview:${def.id}`,
+                  owner: "ai",
+                  lane: l,
+                };
+                effectVfx = { cardId: "hierrizar", owner: "ai", lane: l };
+              } else if (
+                targetOwner !== undefined &&
+                targetLane !== undefined
+              ) {
+                previewVfx = {
+                  cardId: `preview:${def.id}`,
+                  owner: targetOwner,
+                  lane: targetLane,
+                };
+                effectVfx = {
+                  cardId: def.id,
+                  owner: targetOwner,
+                  lane: targetLane,
+                };
+              }
+
+              const impactDelay = (() => {
+                if (targetLane === undefined) return 0;
+                if (def.id === "ult_juicio") return 500;
+                if (def.id === "cohete_fantastico") return 520;
+                if (def.id === "mordida") return 460;
+                if (def.id === "meteoro") return 440;
+                if (def.id === "descarga") return 400;
+                if (def.id === "adrenalina") return 400;
+                if (def.id === "chispa_precisa") return 340;
+                return 0;
+              })();
+
+              // Paso 1: mostrar la mini carta del truco rival durante 0.75s
+              holdLock(820 + impactDelay);
+              playTrickPreview();
+              spawnVfx([previewVfx], 750);
+
+              // Paso 2: 0.75s después disparar la animación del truco y aplicar el estado
+              setTimeout(() => {
+                if (def.subcategory === "ENTORNO") {
+                  playEnvPlace();
+                  holdLock(1400);
+                } else if (effectVfx) {
+                  if (def.id === "apoyo_tactical_reserve") {
+                    holdLock(1050);
+                    pendingDrawDelayMsRef.current = 1000;
+                    pendingEnergyGainRef.current = { ai: 2 };
+                  }
+                  if (
+                    def.id === "adrenalina" &&
+                    targetOwner !== undefined &&
+                    targetLane !== undefined
+                  ) {
+                    const slotKey = `${targetOwner}_${targetLane}`;
+                    setBonusAttackSlots((prev) => ({
+                      ...prev,
+                      [slotKey]: targetOwner === "human" ? "up" : "down",
+                    }));
+                    setTimeout(() => {
+                      setBonusAttackSlots((prev) => {
+                        const c = { ...prev };
+                        delete c[slotKey];
+                        return c;
+                      });
+                    }, 720);
+                  }
+                  spawnVfx([effectVfx], 1200);
+                }
+
+                if (impactDelay > 0) {
+                  setTimeout(() => {
+                    if (!cancelled) setState(nextOnlineState);
+                  }, impactDelay);
+                } else if (!cancelled) {
+                  setState(nextOnlineState);
+                }
+              }, 750);
+              return;
             }
           }
-          setState(data.state);
+
+          setState(nextOnlineState);
         }
       } catch {
         // ignorar errores temporales de red
@@ -1137,7 +1255,7 @@ export function GameClient() {
 
     const pollInterval = setInterval(() => {
       void syncFromServer();
-    }, 2500);
+    }, 1200);
 
     return () => {
       cancelled = true;
@@ -1177,12 +1295,29 @@ export function GameClient() {
     };
   };
 
-  const handleBackToSetup = () => {
+  const handleRequestLeave = () => {
+    if (state && state.phase !== "GAME_OVER") {
+      setShowLeaveConfirm(true);
+      return;
+    }
+    handleConfirmLeave();
+  };
+
+  const handleConfirmLeave = () => {
+    setShowLeaveConfirm(false);
+    if (onlineSession && state && state.phase !== "GAME_OVER") {
+      // Marcar la partida como FINISHED en Supabase y dar la victoria al rival
+      dispatchAction({ type: "FORFEIT", playerId: "human" });
+    }
     setOnlineSession(null);
     setState(null);
     setDraggedCardId(null);
     setInspected(null);
     setCombatAnim(null);
+  };
+
+  const handleBackToSetup = () => {
+    handleRequestLeave();
   };
 
   // Detectar eventos de curación de Bastión Orbital: espera 1s DESPUÉS de que se hayan curado
@@ -1706,10 +1841,7 @@ export function GameClient() {
       <header className="cosmic-panel shrink-0 overflow-hidden rounded-xl sm:rounded-2xl">
         <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 sm:px-3.5 sm:py-2">
           <div className="flex items-center gap-2 sm:gap-3">
-            <h1 className="font-display text-base font-extrabold tracking-tight sm:text-xl">
-              <span className="text-gradient">DestLanes</span>
-            </h1>
-            <span className="rounded-md bg-white/[0.07] px-1.5 py-0.5 font-display text-xs font-extrabold text-slate-200 sm:px-2 sm:text-sm">
+            <span className="rounded-md bg-white/[0.07] px-2 py-0.5 font-display text-xs font-extrabold text-slate-200 sm:px-2.5 sm:text-sm">
               T{state.turn}
             </span>
             {onlineSession && (
@@ -1780,13 +1912,15 @@ export function GameClient() {
         <div className="rainbow-divider" />
       </header>
 
-      {/* Banner cuando la IA activa su Umbral de 10 HP (espera a que termine Taxer/robos) */}
+      {/* Banner cuando el rival / IA activa su Umbral de 10 HP (espera a que termine Taxer/robos) */}
       {state.conjurationPause?.playerId === "ai" &&
         drawBatch === null &&
         Object.keys(conjuringUnits).length === 0 && (
         <div className="flex shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-400/60 bg-amber-500/15 px-4 py-1.5 font-display text-xs font-bold text-amber-200">
           <ShieldAlert className="h-4 w-4 animate-pulse text-amber-300" />
-          La IA activa su Conjuración de 10 HP...
+          {onlineSession
+            ? "Tu rival activa su Conjuración de 10 HP..."
+            : "La IA activa su Conjuración de 10 HP..."}
         </div>
       )}
 
@@ -1954,7 +2088,9 @@ export function GameClient() {
                     !isBoardLocked &&
                     state.phase !== "GAME_OVER"
                       ? "Pasar"
-                      : "Turno IA"}
+                      : onlineSession
+                        ? "Turno Rival"
+                        : "Turno IA"}
                   </span>
                   {state.activePlayer === "human" &&
                     state.conjurationPause === null &&
@@ -1970,6 +2106,7 @@ export function GameClient() {
           <Hand
             state={state}
             isLocked={isBoardLocked}
+            isOnline={Boolean(onlineSession)}
             hiddenCardIds={hiddenHandIds}
             onDragStart={(id) => {
               if (isBoardLocked) return;
@@ -2091,6 +2228,44 @@ export function GameClient() {
           />
         )}
 
+      {/* Modal de confirmación para abandonar partida */}
+      {showLeaveConfirm && (
+        <div
+          onClick={() => setShowLeaveConfirm(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#05050b]/80 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="animate-modal-pop cosmic-card w-full max-w-xs p-5 text-center sm:max-w-sm sm:p-6"
+          >
+            <h2 className="font-display text-xl font-extrabold text-white">
+              ¿Abandonar partida?
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-slate-300 sm:text-sm">
+              {onlineSession
+                ? "Si abandonas ahora, la partida terminará y tu rival ganará automáticamente."
+                : "Se perderá el progreso de la partida actual."}
+            </p>
+            <div className="mt-5 flex gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowLeaveConfirm(false)}
+                className="flex-1 cursor-pointer rounded-xl border border-white/15 bg-white/[0.07] py-2.5 font-display text-xs font-bold uppercase tracking-wider text-slate-100 transition hover:bg-white/[0.14]"
+              >
+                Quedarse
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmLeave}
+                className="flex-1 cursor-pointer rounded-xl border border-rose-400/50 bg-rose-500/25 py-2.5 font-display text-xs font-extrabold uppercase tracking-wider text-rose-200 transition hover:bg-rose-500/35"
+              >
+                Abandonar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Modal de Victoria / Derrota */}
       {state.phase === "GAME_OVER" && state.winner && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#05050b]/85 p-4 backdrop-blur-md">
@@ -2109,13 +2284,21 @@ export function GameClient() {
                 {state.winner === "human" ? "¡Victoria!" : "Derrota"}
               </h2>
               <p className="mt-1 text-xs text-slate-400">
-                {state.winReason === "DECK_OUT"
+                {state.winReason === "FORFEIT"
                   ? state.winner === "human"
-                    ? "La IA se quedó sin cartas en el mazo."
-                    : "Te quedaste sin cartas en el mazo."
-                  : state.winner === "human"
-                    ? "Redujiste a la IA a 0 HP."
-                    : "Tu vida llegó a 0 HP."}
+                    ? "Tu rival abandonó la partida."
+                    : "Abandonaste la partida."
+                  : state.winReason === "DECK_OUT"
+                    ? state.winner === "human"
+                      ? onlineSession
+                        ? "Tu rival se quedó sin cartas en el mazo."
+                        : "La IA se quedó sin cartas en el mazo."
+                      : "Te quedaste sin cartas en el mazo."
+                    : state.winner === "human"
+                      ? onlineSession
+                        ? "Redujiste a tu rival a 0 HP."
+                        : "Redujiste a la IA a 0 HP."
+                      : "Tu vida llegó a 0 HP."}
               </p>
               <div className="mt-5 flex gap-2">
                 <button

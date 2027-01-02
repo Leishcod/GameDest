@@ -1882,6 +1882,26 @@ export function triggerUnitOnPlay(
   return next;
 }
 
+export function forfeitMatch(
+  state: GameState,
+  playerId: PlayerId
+): GameState {
+  if (state.phase === "GAME_OVER") return state;
+  const next: GameState = structuredClone(state);
+  const winner = getOpponent(playerId);
+  next.winner = winner;
+  next.winReason = "FORFEIT";
+  next.phase = "GAME_OVER";
+  next.activePlayer = null;
+  next.conjurationPause = null;
+  addLog(
+    next,
+    `${next.players[playerId].name} abandonó la partida. ¡${next.players[winner].name} gana!`,
+    "victory"
+  );
+  return next;
+}
+
 export function applyGameAction(
   state: GameState,
   action: GameAction
@@ -1908,6 +1928,8 @@ export function applyGameAction(
       return stepCombat(state);
     case "RESOLVE_CONJURATION":
       return resolveConjuration(state, action.playerId, action.choice);
+    case "FORFEIT":
+      return forfeitMatch(state, action.playerId);
     default:
       return state;
   }

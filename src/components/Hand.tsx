@@ -9,6 +9,7 @@ import { HandCard } from "./CardView";
 interface HandProps {
   state: GameState;
   isLocked?: boolean;
+  isOnline?: boolean;
   hiddenCardIds?: string[];
   onDragStart: (instanceId: string) => void;
   onDragEnd: () => void;
@@ -22,6 +23,7 @@ interface HandProps {
 export function Hand({
   state,
   isLocked = false,
+  isOnline = false,
   hiddenCardIds = [],
   onDragStart,
   onDragEnd,
@@ -77,7 +79,13 @@ export function Hand({
                   : "cursor-not-allowed border border-white/10 bg-white/[0.04] text-slate-500"
               }`}
             >
-              <span>{canHumanPass ? "Pasar" : "Turno IA"}</span>
+              <span>
+                {canHumanPass
+                  ? "Pasar"
+                  : isOnline
+                    ? "Turno Rival"
+                    : "Turno IA"}
+              </span>
               {canHumanPass && <ArrowRight className="h-3 w-3" />}
             </button>
           )}
