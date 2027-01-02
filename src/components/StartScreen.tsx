@@ -367,9 +367,9 @@ export function StartScreen({
   );
 
   return (
-    <div className="relative mx-auto flex min-h-[100dvh] max-w-4xl flex-col justify-center gap-4 px-3 py-4 sm:gap-5 sm:px-6 sm:py-8">
-      {/* Botones EXTRA, MAZOS y RETROCEDER */}
-      <div className="z-30 flex flex-wrap items-center justify-between gap-2 sm:fixed sm:left-4 sm:top-4 sm:flex-col sm:items-stretch">
+    <div className="relative mx-auto flex min-h-[100dvh] max-w-4xl flex-col gap-4 px-3 py-3 sm:justify-center sm:gap-5 sm:px-6 sm:py-8">
+      {/* Botones EXTRA, MAZOS y RETROCEDER: siempre anclados arriba en celular, esquina sup. izq. en desktop */}
+      <div className="z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 sm:fixed sm:left-4 sm:top-4 sm:flex-col sm:items-stretch">
         <div className="flex items-center gap-2 sm:flex-col sm:items-stretch">
           <button
             type="button"
@@ -407,6 +407,8 @@ export function StartScreen({
         )}
       </div>
 
+      {/* Contenedor principal centrado verticalmente debajo de la barra superior en celular */}
+      <div className="flex flex-1 flex-col justify-center gap-4 sm:gap-5">
       {/* === VISTA 1: MENÚ PRINCIPAL === */}
       {mode === "HOME" && (
         <div className="mx-auto flex w-full max-w-md flex-col items-center gap-7">
@@ -713,6 +715,8 @@ export function StartScreen({
           </section>
         </div>
       )}
+
+      </div>
 
       {showExtra && <ExtraGalleryModal onClose={() => setShowExtra(false)} />}
       {showDecks && (
