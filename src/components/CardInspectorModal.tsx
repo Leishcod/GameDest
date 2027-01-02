@@ -195,15 +195,17 @@ export function CardInspectorModal({
               </div>
             )}
 
-            {/* Habilidad completa */}
-            <div className="mt-3.5 rounded-xl border border-white/10 bg-[#080712]/80 p-4">
-              <div className="mb-1 font-display text-xs font-bold uppercase tracking-wider text-slate-400">
-                Habilidad
+            {/* Habilidad completa (solo si la carta tiene descripción) */}
+            {def.description.trim().length > 0 && (
+              <div className="mt-3.5 rounded-xl border border-white/10 bg-[#080712]/80 p-4">
+                <div className="mb-1 font-display text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Habilidad
+                </div>
+                <p className="text-base leading-relaxed text-slate-100">
+                  {def.description}
+                </p>
               </div>
-              <p className="text-base leading-relaxed text-slate-100">
-                {def.description}
-              </p>
-            </div>
+            )}
           </div>
         </div>
       </div>

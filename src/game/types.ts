@@ -67,7 +67,15 @@ export type CardEffect =
   | { kind: "DEBUFF_ALL_ENEMY_UNITS"; attack: number; health: number } // Cataclismo (-2/-2)
   | { kind: "FREEZE_ALL_ENEMY_UNITS" } // Invierno
   | { kind: "GRANT_HERO_IMMUNITY_THIS_TURN" } // Infinito
-  | { kind: "DRAW_BUFFED_CARD"; attack: number; health: number }; // Juicio (+2/+2 a la carta robada)
+  | { kind: "DRAW_BUFFED_CARD"; attack: number; health: number } // Juicio (+2/+2 a la carta robada)
+  /** Conjuración: genera x cartas aleatorias sin disminuir el mazo restante */
+  | {
+      kind: "CONJURE_CARDS";
+      amount: number;
+      filter?: "ANY" | "PERSONAJE" | "TRUCO" | "ENTORNO";
+      bonusAttack?: number;
+      bonusHealth?: number;
+    };
 
 export interface CardDefinition {
   id: string;
@@ -206,6 +214,8 @@ export interface GameState {
   winner: PlayerId | null;
   winReason: "HP_ZERO" | "DECK_OUT" | null;
   logs: GameLogEntry[];
+  /** Avisos recientes cuando un jugador intenta robar/conjurar con 8 cartas en mano */
+  handLimitNotices: Array<{ id: string; playerId: PlayerId }>;
   nextUid: number;
 }
 

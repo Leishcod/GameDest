@@ -1,4 +1,5 @@
 import {
+  CARD_CATALOG,
   DEFAULT_DECK_LIST,
   DEFAULT_SUPPORT_CARD_ID,
   getCardDefinition,
@@ -218,6 +219,7 @@ export function createInitialGameState(options: CreateGameOptions): GameState {
     winner: null,
     winReason: null,
     logs: [],
+    handLimitNotices: [],
     nextUid: aiDeckBuild.nextUid + 1,
   };
 
@@ -372,13 +374,87 @@ export function canPlayCard(
   return getValidDropTargets(state, playerId, instanceId).canPlay;
 }
 
+function recordHandLimit(state: GameState, playerId: PlayerId): void {
+  state.handLimitNotices.push({
+    id: allocUid(state, "hlim"),
+    playerId,
+  });
+  if (state.handLimitNotices.length > 10) {
+    state.handLimitNotices.shift();
+  }
+  addLog(
+    state,
+    `${state.players[playerId].name}: límite de cartas en mano alcanzado (${GAME_CONSTANTS.MAX_HAND_SIZE}/${GAME_CONSTANTS.MAX_HAND_SIZE}).`,
+    "info"
+  );
+}
+
+function conjureCards(
+  state: GameState,
+  playerId: PlayerId,
+  amount: number,
+  filter: "ANY" | "PERSONAJE" | "TRUCO" | "ENTORNO" = "ANY",
+  bonusAttack = 0,
+  bonusHealth = 0
+): void {
+  const player = state.players[playerId];
+  const pool = Object.values(CARD_CATALOG).filter((c) => {
+    if (c.tier !== "STANDARD" || c.id === "drone_token") return false;
+    if (filter === "PERSONAJE") return c.type === "PERSONAJE";
+    if (filter === "TRUCO") return c.type === "TRUCO" && !c.subcategory;
+    if (filter === "ENTORNO")
+      return c.type === "TRUCO" && c.subcategory === "ENTORNO";
+    return true;
+  });
+  if (pool.length === 0) return;
+
+  let blocked = false;
+  let conjuredNames: string[] = [];
+
+  for (let i = 0; i < amount; i++) {
+    if (player.hand.length >= GAME_CONSTANTS.MAX_HAND_SIZE) {
+      if (!blocked) {
+        recordHandLimit(state, playerId);
+        blocked = true;
+      }
+      continue;
+    }
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    const inst: CardInstance = {
+      instanceId: allocUid(state, `${playerId}_conj`),
+      cardId: picked.id,
+      ...(picked.type === "PERSONAJE" && (bonusAttack || bonusHealth)
+        ? { bonusAttack, bonusHealth }
+        : {}),
+    };
+    player.hand.push(inst);
+    conjuredNames.push(picked.name);
+  }
+
+  if (conjuredNames.length > 0) {
+    addLog(
+      state,
+      `${player.name} conjura ${conjuredNames.length} carta(s) aleatoria(s) sin gastar mazo.`,
+      "trick"
+    );
+  }
+}
+
 function drawCards(
   state: GameState,
   playerId: PlayerId,
   count: number
 ): boolean {
   const player = state.players[playerId];
+  let blocked = false;
   for (let i = 0; i < count; i++) {
+    if (player.hand.length >= GAME_CONSTANTS.MAX_HAND_SIZE) {
+      if (!blocked) {
+        recordHandLimit(state, playerId);
+        blocked = true;
+      }
+      continue;
+    }
     const drawn = player.deck.shift();
     if (!drawn) {
       const winner = getOpponent(playerId);
@@ -1027,6 +1103,10 @@ function executeCardEffect(
 
     case "DRAW_BUFFED_CARD": {
       const player = state.players[casterId];
+      if (player.hand.length >= GAME_CONSTANTS.MAX_HAND_SIZE) {
+        recordHandLimit(state, casterId);
+        break;
+      }
       const drawn = player.deck.shift();
       if (!drawn) {
         const winner = getOpponent(casterId);
@@ -1052,6 +1132,18 @@ function executeCardEffect(
         state,
         `Juicio roba ${drawnDef.name}${drawnDef.type === "PERSONAJE" ? ` con +${effect.attack}/+${effect.health}` : ""}.`,
         "trick"
+      );
+      break;
+    }
+
+    case "CONJURE_CARDS": {
+      conjureCards(
+        state,
+        casterId,
+        effect.amount,
+        effect.filter ?? "ANY",
+        effect.bonusAttack ?? 0,
+        effect.bonusHealth ?? 0
       );
       break;
     }
@@ -1489,6 +1581,10 @@ export function resolveConjuration(
   const player = next.players[playerId];
 
   const pushSavedSpecial = (cardId: string) => {
+    if (player.hand.length >= GAME_CONSTANTS.MAX_HAND_SIZE) {
+      recordHandLimit(next, playerId);
+      return;
+    }
     player.hand.push({
       instanceId: allocUid(next, `${playerId}_sp`),
       cardId,

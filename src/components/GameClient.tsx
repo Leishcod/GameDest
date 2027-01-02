@@ -93,6 +93,7 @@ export function GameClient() {
   const bouncedKeysRef = useRef<Set<string>>(new Set());
   const vfxIdRef = useRef(1);
   const drawBatchIdRef = useRef(1);
+  const seenLimitIdsRef = useRef<Set<string>>(new Set());
   const prevHandIdsRef = useRef<{ human: Set<string>; ai: Set<string> } | null>(
     null
   );
@@ -400,10 +401,36 @@ export function GameClient() {
 
     prevHandIdsRef.current = { human: currHumanIds, ai: currAiIds };
 
-    if (drawnHuman.length > 0 || drawnAiCount > 0) {
+    // Revisar avisos nuevos de límite de 8 cartas en mano
+    let humanHandFull = false;
+    let aiHandFull = false;
+    for (const notice of state.handLimitNotices) {
+      if (!seenLimitIdsRef.current.has(notice.id)) {
+        seenLimitIdsRef.current.add(notice.id);
+        if (notice.playerId === "human") humanHandFull = true;
+        else aiHandFull = true;
+      }
+    }
+
+    if (
+      drawnHuman.length > 0 ||
+      drawnAiCount > 0 ||
+      humanHandFull ||
+      aiHandFull
+    ) {
       const id = drawBatchIdRef.current++;
-      setDrawBatch({ id, human: drawnHuman, aiCount: drawnAiCount });
-      const duration = 1280 + Math.max(drawnHuman.length, drawnAiCount) * 120;
+      setDrawBatch({
+        id,
+        human: drawnHuman,
+        aiCount: drawnAiCount,
+        humanHandFull,
+        aiHandFull,
+      });
+      const count = Math.max(
+        drawnHuman.length + (humanHandFull ? 1 : 0),
+        drawnAiCount + (aiHandFull ? 1 : 0)
+      );
+      const duration = 1280 + count * 120;
       const t = setTimeout(() => {
         setDrawBatch((prev) => (prev?.id === id ? null : prev));
       }, duration);
@@ -758,9 +785,9 @@ export function GameClient() {
         </div>
       )}
 
-      {/* Layout principal: Arena + Historial */}
-      <div className="grid min-h-0 flex-1 gap-2.5 xl:grid-cols-[1fr_250px]">
-        <div className="flex min-h-0 flex-col gap-2">
+      {/* Layout principal: Arena + Historial (minmax(0,1fr) evita ensanchamiento) */}
+      <div className="grid min-h-0 min-w-0 flex-1 gap-2.5 xl:grid-cols-[minmax(0,1fr)_250px]">
+        <div className="flex min-h-0 min-w-0 flex-col gap-2">
           <HealthBar
             player={state.players.ai}
             isFirstThisTurn={state.firstPlayer === "ai"}

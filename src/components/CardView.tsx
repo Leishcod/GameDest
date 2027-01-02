@@ -109,11 +109,11 @@ export function HandCard({
       }}
       onDragEnd={onDragEnd}
       onClick={() => onInspect(instance)}
-      className={`group relative flex h-[156px] w-[112px] shrink-0 select-none flex-col justify-between overflow-hidden rounded-2xl border bg-gradient-to-b from-[#1a1730] via-[#110f22] to-[#0a0914] p-2 shadow-lg transition-[transform,border-color,box-shadow,opacity] duration-200 ease-out ${
+      className={`group relative flex h-[164px] w-[114px] shrink-0 select-none flex-col justify-between overflow-hidden rounded-2xl border bg-gradient-to-b from-[#1a1730] via-[#110f22] to-[#0a0914] p-2 shadow-lg transition-[transform,border-color,box-shadow,opacity] duration-200 ease-out ${
         isSpecial ? "border-[#c084fc]/75" : style.border
       } ${
         playable
-          ? `cursor-grab active:cursor-grabbing hover:-translate-y-2.5 ${style.glow}`
+          ? `cursor-grab active:cursor-grabbing hover:-translate-y-2 ${style.glow}`
           : "cursor-pointer opacity-45 saturate-50 hover:opacity-75"
       }`}
     >
@@ -126,23 +126,23 @@ export function HandCard({
 
       {/* Centro: Sprite original (Personajes) o Dibujo original (Trucos, SIN nombre) */}
       <div
-        className={`relative z-10 my-0.5 flex flex-1 items-center justify-center rounded-xl bg-gradient-to-b px-1 ${style.radial}`}
+        className={`relative z-10 my-1 flex min-h-0 flex-1 items-center justify-center rounded-xl bg-gradient-to-b px-1 ${style.radial}`}
       >
         {def.type === "PERSONAJE" ? (
           <CharacterSprite
             cardId={def.id}
-            className="h-[88px] w-[88px] drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)] transition-transform duration-200 group-hover:scale-105"
+            className="h-[78px] w-[78px] drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)] transition-transform duration-200 group-hover:scale-105"
           />
         ) : (
           <TrickArtwork
             cardId={def.id}
-            className="h-[80px] w-[80px] drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)] transition-transform duration-200 group-hover:scale-105"
+            className="h-[72px] w-[72px] drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)] transition-transform duration-200 group-hover:scale-105"
           />
         )}
       </div>
 
       {/* Pie: Rombo verde (Daño) + Corazón rojo (Vida) en Personajes, o solo Subcategoría en Trucos */}
-      <div className="relative z-10 flex items-center justify-between pt-0.5">
+      <div className="relative z-10 flex shrink-0 items-center justify-between pt-0.5">
         {def.type === "PERSONAJE" ? (
           <>
             <AttackDiamondBadge

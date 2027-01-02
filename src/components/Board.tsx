@@ -114,14 +114,14 @@ function LakeCounter({ count }: { count: number }) {
   return (
     <div
       title={`Beneficio del Lago Curativo: ${count} de ${max} veces`}
-      className={`flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 py-2 font-display text-[11px] font-extrabold ${
+      className={`pointer-events-none absolute left-1.5 top-1.5 z-20 inline-flex items-center gap-0.5 rounded-lg border px-1.5 py-0.5 font-display text-[11px] font-extrabold backdrop-blur-sm ${
         maxed
-          ? "border-white/10 bg-white/[0.04] text-slate-500"
-          : "border-cyan-400/40 bg-cyan-500/15 text-cyan-200"
+          ? "border-white/10 bg-[#07070e]/75 text-slate-500"
+          : "border-cyan-400/45 bg-cyan-950/80 text-cyan-200"
       }`}
     >
       <Droplets
-        className={`h-3.5 w-3.5 ${maxed ? "text-slate-500" : "text-cyan-300"}`}
+        className={`h-3 w-3 ${maxed ? "text-slate-500" : "text-cyan-300"}`}
       />
       <span>
         {count}/{max}
@@ -219,7 +219,7 @@ export function Board({
           if (droppedId) onDropPlay(droppedId);
         }
       }}
-      className={`cosmic-card relative flex flex-1 flex-col p-3 transition-[border-color,box-shadow] duration-200 ease-out ${
+      className={`cosmic-card relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-3 transition-[border-color,box-shadow] duration-200 ease-out ${
         isGlobalTrickActive
           ? "!border-[#c084fc] shadow-[0_0_36px_rgba(192,132,252,0.32)]"
           : ""
@@ -245,8 +245,8 @@ export function Board({
         </div>
       )}
 
-      {/* Grid 5 columnas amplio */}
-      <div className="relative z-10 grid flex-1 grid-cols-5 gap-3">
+      {/* Grid 5 columnas estrictamente simétricas (min-w-0 evita cualquier ensanchamiento) */}
+      <div className="relative z-10 grid min-h-0 min-w-0 flex-1 grid-cols-5 gap-2.5">
         {LANE_CONFIGS.map((laneCfg) => {
           const lane = laneCfg.index as LaneIndex;
           const aiUnit = state.board.ai[lane];
@@ -291,7 +291,7 @@ export function Board({
                   if (droppedId) onDropPlay(droppedId, { lane });
                 }
               }}
-              className={`relative flex flex-col rounded-xl border p-2.5 backdrop-blur-md transition-[box-shadow,border-color] duration-200 ${laneBg} ${
+              className={`relative flex min-h-0 min-w-0 flex-col rounded-xl border p-2 backdrop-blur-md transition-[box-shadow,border-color] duration-200 ${laneBg} ${
                 isCombatLane
                   ? "ring-2 ring-amber-400 shadow-[0_0_28px_rgba(251,191,36,0.38)]"
                   : ""
@@ -370,7 +370,7 @@ export function Board({
                     onSelectJuicioTarget(lane);
                   }
                 }}
-                className={`relative z-10 flex min-h-[148px] flex-1 items-center justify-center gap-1 rounded-xl p-1 transition-[border-color,background-color] duration-150 ${
+                className={`relative z-10 flex min-h-[142px] min-w-0 flex-1 items-center justify-center rounded-xl p-1 transition-[border-color,background-color] duration-150 ${
                   pendingJuicioTarget && aiUnit
                     ? "cursor-pointer border-2 border-dashed border-[#c084fc] bg-[#6c5ce7]/25 shadow-[inset_0_0_24px_rgba(192,132,252,0.35)]"
                     : aiSlotValid && !isGlobalTrickActive
@@ -455,7 +455,7 @@ export function Board({
                     onSelectMoveDestination(lane);
                   }
                 }}
-                className={`relative z-10 flex min-h-[148px] flex-1 items-center justify-center gap-1 rounded-xl p-1 transition-[border-color,background-color,box-shadow] duration-150 ${
+                className={`relative z-10 flex min-h-[142px] min-w-0 flex-1 items-center justify-center rounded-xl p-1 transition-[border-color,background-color,box-shadow] duration-150 ${
                   isMoveDest
                     ? "cursor-pointer border border-dashed border-[#c084fc] bg-[#6c5ce7]/20 shadow-[inset_0_0_20px_rgba(192,132,252,0.28)]"
                     : humanSlotValid && !isGlobalTrickActive

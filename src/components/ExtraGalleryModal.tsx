@@ -253,9 +253,11 @@ export function ExtraGalleryModal({ onClose }: ExtraGalleryModalProps) {
                   </div>
                 )}
 
-                <p className="mt-3 rounded-xl border border-white/8 bg-white/[0.03] p-3.5 text-sm leading-relaxed text-slate-100">
-                  {selectedCard.description}
-                </p>
+                {selectedCard.description.trim().length > 0 && (
+                  <p className="mt-3 rounded-xl border border-white/8 bg-white/[0.03] p-3.5 text-sm leading-relaxed text-slate-100">
+                    {selectedCard.description}
+                  </p>
+                )}
               </div>
 
               {/* Escenario de prueba de animaciones */}

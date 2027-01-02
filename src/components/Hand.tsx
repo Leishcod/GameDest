@@ -1,5 +1,6 @@
 "use client";
 
+import { GAME_CONSTANTS } from "@/game/constants";
 import { canPlayCard } from "@/game/engine";
 import { CardInstance, GameState } from "@/game/types";
 import { ArrowRight, Swords } from "lucide-react";
@@ -38,23 +39,29 @@ export function Hand({
   })();
 
   return (
-    <div className="cosmic-panel rounded-2xl px-3 py-2">
+    <div className="cosmic-panel min-w-0 shrink-0 rounded-2xl px-3 py-2">
       <div className="mb-1 flex items-center justify-between px-1 text-xs">
-        <span className="font-display font-bold text-slate-200">
-          Mano ({hand.length})
+        <span
+          className={`font-display font-bold ${
+            hand.length >= GAME_CONSTANTS.MAX_HAND_SIZE
+              ? "text-amber-300"
+              : "text-slate-200"
+          }`}
+        >
+          Mano ({hand.length}/{GAME_CONSTANTS.MAX_HAND_SIZE})
         </span>
         <span className="text-slate-300">{hint}</span>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         {/* Cartas en mano */}
         <div className="min-w-0 flex-1">
           {hand.length === 0 ? (
-            <div className="flex h-[156px] items-center justify-center text-xs text-slate-500">
+            <div className="flex h-[164px] items-center justify-center text-xs text-slate-500">
               Sin cartas
             </div>
           ) : (
-            <div className="flex gap-2.5 overflow-x-auto pb-1 pt-2">
+            <div className="flex gap-2.5 overflow-x-auto pb-1.5 pt-2">
               {hand.map((card) => {
                 const playable = canPlayCard(state, "human", card.instanceId);
                 return (

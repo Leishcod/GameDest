@@ -18,18 +18,18 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     cost: 0,
     attack: 1,
     health: 1,
-    description: "Sin habilidad especial.",
+    description: "",
     accentColor: "slate",
   },
   corzeo: {
     id: "corzeo",
-    name: "Corzeo",
+    name: "Rocky",
     type: "PERSONAJE",
     tier: "STANDARD",
     cost: 1,
     attack: 1,
     health: 2,
-    description: "Sin habilidad especial.",
+    description: "",
     accentColor: "slate",
   },
   flyer: {
@@ -40,7 +40,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     cost: 1,
     attack: 2,
     health: 2,
-    description: "Sin habilidad especial.",
+    description: "",
     accentColor: "cyan",
   },
   forjador: {
@@ -53,7 +53,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     health: 3,
     protection: 1,
     description:
-      "Protección 1: reduce en 1 todo el daño recibido (aún gana +1 de daño en el Volcán).",
+      "Protección 1",
     accentColor: "amber",
   },
   comando: {
@@ -64,7 +64,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     cost: 2,
     attack: 2,
     health: 4,
-    description: "Sin habilidad especial.",
+    description: "",
     accentColor: "emerald",
   },
   taxer: {
@@ -77,7 +77,7 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     health: 4,
     onHeroDamageDraw: 1,
     description:
-      "Al infligir daño directo al jugador rival (no a otros personajes), robas 1 carta.",
+      "Al infligir daño al jugador rival, robas 1 carta.",
     accentColor: "violet",
   },
   estratega: {
@@ -100,19 +100,19 @@ export const CARD_CATALOG: Record<string, CardDefinition> = {
     cost: 3,
     attack: 4,
     health: 4,
-    description: "Sin habilidad especial.",
+    description: "",
     accentColor: "crimson",
   },
   medico_calmante: {
     id: "medico_calmante",
-    name: "Médico Calmante",
+    name: "Médic",
     type: "PERSONAJE",
     tier: "STANDARD",
     cost: 4,
     attack: 1,
     health: 5,
     description:
-      "Al entrar en un Entorno: cura +2 HP a sí mismo, a todos tus personajes en el tablero y a tu jugador.",
+      "Al entrar en un Entorno: aumenta +2 HP a ti y a todos los",
     accentColor: "cyan",
     onPlayEffect: { kind: "HEAL_TEAM_IF_IN_ENVIRONMENT", amount: 2 },
   },
