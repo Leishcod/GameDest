@@ -1993,7 +1993,7 @@ export function GameClient() {
           />
 
           {/* Envoltorio sin overflow-hidden: alinea cada overlay exactamente en tu mitad / mitad del rival del tablero y deja volar las cartas por encima de la cinta y la mano */}
-          <div className="relative z-30 flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="relative z-30 flex min-h-0 max-h-[44dvh] min-w-0 flex-1 flex-col sm:max-h-none">
             <Board
               state={state}
               activeCardId={activeCardId}

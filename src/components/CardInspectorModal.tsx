@@ -199,7 +199,7 @@ export function CardInspectorModal({
                 {lakeCount !== null && (
                   <span className="inline-flex items-center gap-1 rounded-lg bg-cyan-500/15 px-2 py-0.5 text-cyan-200 ring-1 ring-cyan-400/35">
                     <Droplets className="h-3 w-3" />
-                    Lago {lakeCount}/{GAME_CONSTANTS.HEALING_LAKE_MAX_TRIGGERS}
+                    {lakeCount}/{GAME_CONSTANTS.HEALING_LAKE_MAX_TRIGGERS}
                   </span>
                 )}
               </div>

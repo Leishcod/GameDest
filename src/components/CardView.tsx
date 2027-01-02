@@ -321,13 +321,7 @@ export function BoardUnitCard({
 
   return (
     <div
-      onClick={(e) => {
-        if (!isTargeted && !isDying && onInspect) {
-          e.stopPropagation();
-          onInspect();
-        }
-      }}
-      className={`relative flex h-full w-full max-w-[132px] cursor-pointer flex-col items-center justify-end pb-1 select-none ${
+      className={`relative flex h-full w-full max-w-[132px] flex-col items-center justify-end pb-1 select-none ${
         isDying || isBouncing ? "pointer-events-none" : ""
       }`}
     >
@@ -422,18 +416,24 @@ export function BoardUnitCard({
         />
       )}
 
-      {/* Personaje libre con movimiento continuo (solo el sprite se anima, las stats quedan fijas) */}
+      {/* Personaje libre con movimiento continuo (solo pulsar el sprite inspecciona al personaje) */}
       <div
         className={`relative z-10 flex flex-1 items-center justify-center ${spriteMotionClass}`}
       >
         <div
+          onClick={(e) => {
+            if (!isDying && !isBouncing && onInspect) {
+              e.stopPropagation();
+              onInspect();
+            }
+          }}
           style={{ animationDelay: `${unit.lane * 260}ms` }}
-          className={`flex items-center justify-center ${idleClass}`}
+          className={`flex cursor-pointer items-center justify-center ${idleClass}`}
         >
           <CharacterSprite
             cardId={unit.cardId}
             animState={spriteState}
-            className={`h-[56px] w-[56px] drop-shadow-[0_8px_12px_rgba(0,0,0,0.75)] transition-transform duration-150 hover:scale-105 sm:h-[88px] sm:w-[88px] ${
+            className={`h-[56px] w-[56px] drop-shadow-[0_8px_12px_rgba(0,0,0,0.75)] transition-transform duration-150 hover:scale-105 sm:h-[92px] sm:w-[92px] ${
               unit.frozen ? "brightness-110 saturate-75" : ""
             }`}
           />

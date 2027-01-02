@@ -233,7 +233,7 @@ export function Board({
           onDropPlay(activeCardId);
         }
       }}
-      className={`cosmic-panel relative flex min-h-[260px] max-h-[46dvh] min-w-0 flex-1 flex-col overflow-hidden rounded-lg p-1 transition-[border-color,box-shadow] duration-200 ease-out sm:min-h-0 sm:max-h-none sm:rounded-2xl sm:p-3 ${
+      className={`cosmic-panel relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg p-1 transition-[border-color,box-shadow] duration-200 ease-out sm:rounded-2xl sm:p-3 ${
         isGlobalTrickActive
           ? "cursor-pointer !border-[#c084fc] shadow-[0_0_36px_rgba(192,132,252,0.32)]"
           : ""
@@ -397,7 +397,7 @@ export function Board({
                     onSelectJuicioTarget(lane);
                   }
                 }}
-                className={`relative z-10 flex min-h-[82px] min-w-0 flex-1 items-center justify-center rounded-lg p-0.5 transition-[border-color,background-color] duration-150 sm:min-h-[142px] sm:rounded-xl sm:p-1 ${
+                className={`relative z-10 flex min-h-0 min-w-0 flex-1 items-center justify-center rounded-lg p-0.5 transition-[border-color,background-color] duration-150 sm:min-h-[142px] sm:rounded-xl sm:p-1 ${
                   pendingJuicioTarget && aiUnit
                     ? "cursor-pointer border-2 border-dashed border-[#c084fc] bg-[#6c5ce7]/25 shadow-[inset_0_0_24px_rgba(192,132,252,0.35)]"
                     : aiSlotValid && !isGlobalTrickActive
@@ -465,11 +465,11 @@ export function Board({
                 ) : null}
               </div>
 
-              {/* Separador central con destello de impacto en combate */}
-              <div className="relative z-10 my-1 flex items-center justify-center sm:my-1.5">
+              {/* Franja central amplia entre ambos lados para pulsar el entorno cómodamente */}
+              <div className="relative z-10 flex h-6 shrink-0 items-center justify-center">
                 <div
                   className={`h-px w-full ${
-                    isCombatLane ? "bg-amber-400/80" : "bg-white/10"
+                    isCombatLane ? "bg-amber-400/80" : "bg-white/12"
                   }`}
                 />
                 {isAnimLane &&
@@ -489,7 +489,7 @@ export function Board({
                     onSelectMoveDestination(lane);
                   }
                 }}
-                className={`relative z-10 flex min-h-[82px] min-w-0 flex-1 items-center justify-center rounded-lg p-0.5 transition-[border-color,background-color,box-shadow] duration-150 sm:min-h-[142px] sm:rounded-xl sm:p-1 ${
+                className={`relative z-10 flex min-h-0 min-w-0 flex-1 items-center justify-center rounded-lg p-0.5 transition-[border-color,background-color,box-shadow] duration-150 sm:min-h-[142px] sm:rounded-xl sm:p-1 ${
                   isMoveDest
                     ? "cursor-pointer border border-dashed border-[#c084fc] bg-[#6c5ce7]/20 shadow-[inset_0_0_20px_rgba(192,132,252,0.28)]"
                     : humanSlotValid && !isGlobalTrickActive
