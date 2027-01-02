@@ -248,12 +248,6 @@ export function Board({
           <CenterBoardTrickVfx key={v.id} cardId={v.cardId} />
         ))}
 
-      {/* Animación de robo de cartas (giro 360° + desplazamiento a mano) */}
-      {drawBatch && <DrawOverlay batch={drawBatch} />}
-
-      {/* Animación giratoria de +X ENERGÍA */}
-      {energyBatch && <EnergyGainOverlay batch={energyBatch} />}
-
       {isGlobalTrickActive && (
         <div className="pointer-events-none absolute inset-x-0 top-2 z-20 flex justify-center">
           <span className="rounded-full bg-gradient-to-r from-[#6c5ce7] via-[#c084fc] to-[#38bdf8] px-3 py-0.5 font-display text-[11px] font-bold text-white shadow-lg sm:px-3.5 sm:py-1 sm:text-xs">

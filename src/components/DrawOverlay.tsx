@@ -57,11 +57,11 @@ export function DrawOverlay({ batch }: { batch: DrawAnimBatch }) {
   return (
     <div
       key={batch.id}
-      className="pointer-events-none absolute inset-0 z-40 flex flex-col items-center justify-center gap-2 sm:gap-4"
+      className="pointer-events-none absolute inset-0 z-50 grid grid-rows-2"
       aria-hidden="true"
     >
-      {/* Mitad superior: Robo secreto o límite de la IA */}
-      <div className="flex min-h-[116px] items-center justify-center gap-2 sm:min-h-[164px] sm:gap-3">
+      {/* Mitad superior exacta: lado del rival en el tablero */}
+      <div className="flex items-center justify-center gap-2 sm:gap-3">
         {Array.from({ length: batch.aiCount }).map((_, idx) => (
           <div
             key={`ai_draw_${idx}`}
@@ -78,8 +78,8 @@ export function DrawOverlay({ batch }: { batch: DrawAnimBatch }) {
         )}
       </div>
 
-      {/* Mitad inferior: Robo revelado o límite del jugador */}
-      <div className="flex min-h-[116px] items-center justify-center gap-2 sm:min-h-[164px] sm:gap-3">
+      {/* Mitad inferior exacta: tu lado del tablero */}
+      <div className="flex items-center justify-center gap-2 sm:gap-3">
         {batch.human.map((card, idx) => (
           <div
             key={`human_draw_${card.instanceId}`}
@@ -124,18 +124,18 @@ export function EnergyGainOverlay({ batch }: { batch: EnergyGainBatch }) {
   return (
     <div
       key={batch.id}
-      className="pointer-events-none absolute inset-0 z-40 flex flex-col items-center justify-center gap-4 sm:gap-8"
+      className="pointer-events-none absolute inset-0 z-50 grid grid-rows-2"
       aria-hidden="true"
     >
-      {/* Mitad superior: +X Energía del rival */}
-      <div className="flex min-h-[104px] items-center justify-center sm:min-h-[136px]">
+      {/* Mitad superior exacta: +X Energía en el lado del rival */}
+      <div className="flex items-center justify-center">
         {batch.ai !== undefined && batch.ai > 0 && (
           <EnergyGainBurst amount={batch.ai} />
         )}
       </div>
 
-      {/* Mitad inferior: +X Energía del jugador */}
-      <div className="flex min-h-[104px] items-center justify-center sm:min-h-[136px]">
+      {/* Mitad inferior exacta: +X Energía en tu lado del tablero */}
+      <div className="flex items-center justify-center">
         {batch.human !== undefined && batch.human > 0 && (
           <EnergyGainBurst amount={batch.human} />
         )}

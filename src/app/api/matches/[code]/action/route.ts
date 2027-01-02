@@ -125,6 +125,8 @@ export async function POST(
       return NextResponse.json({ error: updateErr.message }, { status: 500 });
     }
 
+    const opponentRole: PlayerId = role === "human" ? "ai" : "human";
+
     return NextResponse.json({
       version: nextVersion,
       status: nextStatus,
@@ -133,6 +135,16 @@ export async function POST(
         ...lastEvent,
         actor: "human",
         action: toViewerAction(serverAction, role),
+      },
+      // Payload ya sanitizado para el rival (sin cartas secretas del emisor) para entrega instantánea por WebSocket
+      opponentSync: {
+        version: nextVersion,
+        state: toViewerState(nextState, opponentRole),
+        lastEvent: {
+          ...lastEvent,
+          actor: "ai",
+          action: toViewerAction(serverAction, opponentRole),
+        },
       },
     });
   } catch (err) {

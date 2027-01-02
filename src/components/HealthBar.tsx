@@ -127,13 +127,11 @@ export function HealthBar({
       {/* Derecha: Batería de energía + Mazo + Mano del contrincante */}
       <div className="flex shrink-0 items-center justify-end gap-1.5 text-xs sm:gap-3.5 sm:text-base">
         <span
-          className="inline-flex items-center gap-1 font-display text-xs font-black text-sky-300 sm:text-lg"
+          className="inline-flex items-center gap-1 font-display text-sm font-black text-sky-300 sm:text-lg"
           title="Energía"
         >
           <EnergyBatteryIcon className="h-4 w-3.5 sm:h-6 sm:w-5" />
-          <span>
-            {player.energy}/{player.maxEnergy}
-          </span>
+          <span>{player.energy}</span>
         </span>
 
         <span

@@ -65,7 +65,12 @@ import {
 } from "./CardInspectorModal";
 import { HandCard } from "./CardView";
 import { ConjurationModal } from "./ConjurationModal";
-import { DrawAnimBatch, EnergyGainBatch } from "./DrawOverlay";
+import {
+  DrawAnimBatch,
+  DrawOverlay,
+  EnergyGainBatch,
+  EnergyGainOverlay,
+} from "./DrawOverlay";
 import { getSupabaseBrowserClient } from "@/lib/supabaseBrowser";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Hand } from "./Hand";
@@ -197,6 +202,16 @@ export function GameClient() {
             version?: number;
             state?: GameState;
             skipped?: boolean;
+            opponentSync?: {
+              version: number;
+              state: GameState;
+              lastEvent?: {
+                version: number;
+                actor: PlayerId;
+                action: GameAction;
+                cardId?: string;
+              } | null;
+            };
           } | null
         ) => {
           if (!data || !data.state) return;
@@ -209,7 +224,7 @@ export function GameClient() {
               void realtimeChannelRef.current.send({
                 type: "broadcast",
                 event: "match_sync",
-                payload: { version: data.version },
+                payload: data.opponentSync ?? { version: data.version },
               });
             }
           }
@@ -1075,6 +1090,164 @@ export function GameClient() {
 
     let cancelled = false;
 
+    type SyncPayload = {
+      version?: number;
+      state?: GameState | null;
+      lastEvent?: {
+        version: number;
+        actor: PlayerId;
+        action: GameAction;
+        cardId?: string;
+      } | null;
+    };
+
+    const applyRemoteSync = (data: SyncPayload) => {
+      if (
+        !cancelled &&
+        data.state &&
+        data.version !== undefined &&
+        data.version > onlineVersionRef.current
+      ) {
+        onlineVersionRef.current = data.version;
+        const nextOnlineState = data.state;
+
+        // Si el rival jugó un truco (desde mano o Conjuración 10 HP), reproducir primero
+        // la carta de truco 0.75s encima del objetivo y luego la animación + actualización de estado
+        const ev = data.lastEvent;
+        if (
+          ev &&
+          ev.actor === "ai" &&
+          ev.cardId &&
+          (ev.action.type === "PLAY_CARD" ||
+            ev.action.type === "RESOLVE_CONJURATION")
+        ) {
+          const def = getCardDefinition(ev.cardId);
+          if (def.type === "TRUCO") {
+            let targetOwner: PlayerId | undefined;
+            let targetLane: LaneIndex | undefined;
+
+            if (ev.action.type === "PLAY_CARD") {
+              targetOwner = ev.action.target?.owner;
+              targetLane = ev.action.target?.lane;
+            } else if (
+              ev.action.type === "RESOLVE_CONJURATION" &&
+              ev.action.choice.action === "CAST_ULTIMATE" &&
+              ev.action.choice.targetLane !== undefined
+            ) {
+              targetOwner = "human";
+              targetLane = ev.action.choice.targetLane;
+            }
+
+            let previewVfx: Omit<ActiveTrickVfx, "id"> = {
+              cardId: `preview:${def.id}`,
+            };
+            let effectVfx: Omit<ActiveTrickVfx, "id"> | null = {
+              cardId: def.id,
+            };
+
+            if (def.subcategory === "ENTORNO" && targetLane !== undefined) {
+              previewVfx = { cardId: `preview:${def.id}`, lane: targetLane };
+              effectVfx = null;
+            } else if (def.id === "meteoro" && targetLane !== undefined) {
+              previewVfx = {
+                cardId: `preview:${def.id}`,
+                owner: "human",
+                lane: targetLane,
+              };
+              effectVfx = {
+                cardId: "meteoro",
+                owner: "human",
+                lane: targetLane,
+              };
+            } else if (def.id === "hierrizar") {
+              const l = targetLane ?? 2;
+              previewVfx = {
+                cardId: `preview:${def.id}`,
+                owner: "ai",
+                lane: l,
+              };
+              effectVfx = { cardId: "hierrizar", owner: "ai", lane: l };
+            } else if (
+              targetOwner !== undefined &&
+              targetLane !== undefined
+            ) {
+              previewVfx = {
+                cardId: `preview:${def.id}`,
+                owner: targetOwner,
+                lane: targetLane,
+              };
+              effectVfx = {
+                cardId: def.id,
+                owner: targetOwner,
+                lane: targetLane,
+              };
+            }
+
+            const impactDelay = (() => {
+              if (targetLane === undefined) return 0;
+              if (def.id === "ult_juicio") return 500;
+              if (def.id === "cohete_fantastico") return 520;
+              if (def.id === "mordida") return 460;
+              if (def.id === "meteoro") return 440;
+              if (def.id === "descarga") return 400;
+              if (def.id === "adrenalina") return 400;
+              if (def.id === "chispa_precisa") return 340;
+              return 0;
+            })();
+
+            // Paso 1: mostrar la mini carta del truco rival durante 0.75s
+            holdLock(820 + impactDelay);
+            playTrickPreview();
+            spawnVfx([previewVfx], 750);
+
+            // Paso 2: 0.75s después disparar la animación del truco y aplicar el estado
+            setTimeout(() => {
+              if (def.subcategory === "ENTORNO") {
+                playEnvPlace();
+                holdLock(1400);
+              } else if (effectVfx) {
+                if (def.id === "apoyo_tactical_reserve") {
+                  holdLock(1050);
+                  pendingDrawDelayMsRef.current = 1000;
+                  pendingEnergyGainRef.current = { ai: 2 };
+                }
+                if (
+                  def.id === "adrenalina" &&
+                  targetOwner !== undefined &&
+                  targetLane !== undefined
+                ) {
+                  const slotKey = `${targetOwner}_${targetLane}`;
+                  setBonusAttackSlots((prev) => ({
+                    ...prev,
+                    [slotKey]: targetOwner === "human" ? "up" : "down",
+                  }));
+                  setTimeout(() => {
+                    setBonusAttackSlots((prev) => {
+                      const c = { ...prev };
+                      delete c[slotKey];
+                      return c;
+                    });
+                  }, 720);
+                }
+                spawnVfx([effectVfx], 1200);
+              }
+
+              if (impactDelay > 0) {
+                setTimeout(() => {
+                  if (!cancelled) setState(nextOnlineState);
+                }, impactDelay);
+              } else if (!cancelled) {
+                setState(nextOnlineState);
+              }
+            }, 750);
+            return;
+          }
+        }
+
+        setState(nextOnlineState);
+      }
+    };
+
     const syncFromServer = async () => {
       try {
         const res = await fetch(
@@ -1083,160 +1256,8 @@ export function GameClient() {
           )}`
         );
         if (!res.ok || cancelled) return;
-        const data = (await res.json()) as {
-          version?: number;
-          state?: GameState | null;
-          lastEvent?: {
-            version: number;
-            actor: PlayerId;
-            action: GameAction;
-            cardId?: string;
-          } | null;
-        };
-        if (
-          !cancelled &&
-          data.state &&
-          data.version !== undefined &&
-          data.version > onlineVersionRef.current
-        ) {
-          onlineVersionRef.current = data.version;
-          const nextOnlineState = data.state;
-
-          // Si el rival jugó un truco (desde mano o Conjuración 10 HP), reproducir primero
-          // la carta de truco 0.75s encima del objetivo y luego la animación + actualización de estado
-          const ev = data.lastEvent;
-          if (
-            ev &&
-            ev.actor === "ai" &&
-            ev.cardId &&
-            (ev.action.type === "PLAY_CARD" ||
-              ev.action.type === "RESOLVE_CONJURATION")
-          ) {
-            const def = getCardDefinition(ev.cardId);
-            if (def.type === "TRUCO") {
-              let targetOwner: PlayerId | undefined;
-              let targetLane: LaneIndex | undefined;
-
-              if (ev.action.type === "PLAY_CARD") {
-                targetOwner = ev.action.target?.owner;
-                targetLane = ev.action.target?.lane;
-              } else if (
-                ev.action.type === "RESOLVE_CONJURATION" &&
-                ev.action.choice.action === "CAST_ULTIMATE" &&
-                ev.action.choice.targetLane !== undefined
-              ) {
-                targetOwner = "human";
-                targetLane = ev.action.choice.targetLane;
-              }
-
-              let previewVfx: Omit<ActiveTrickVfx, "id"> = {
-                cardId: `preview:${def.id}`,
-              };
-              let effectVfx: Omit<ActiveTrickVfx, "id"> | null = {
-                cardId: def.id,
-              };
-
-              if (def.subcategory === "ENTORNO" && targetLane !== undefined) {
-                previewVfx = { cardId: `preview:${def.id}`, lane: targetLane };
-                effectVfx = null;
-              } else if (def.id === "meteoro" && targetLane !== undefined) {
-                previewVfx = {
-                  cardId: `preview:${def.id}`,
-                  owner: "human",
-                  lane: targetLane,
-                };
-                effectVfx = {
-                  cardId: "meteoro",
-                  owner: "human",
-                  lane: targetLane,
-                };
-              } else if (def.id === "hierrizar") {
-                const l = targetLane ?? 2;
-                previewVfx = {
-                  cardId: `preview:${def.id}`,
-                  owner: "ai",
-                  lane: l,
-                };
-                effectVfx = { cardId: "hierrizar", owner: "ai", lane: l };
-              } else if (
-                targetOwner !== undefined &&
-                targetLane !== undefined
-              ) {
-                previewVfx = {
-                  cardId: `preview:${def.id}`,
-                  owner: targetOwner,
-                  lane: targetLane,
-                };
-                effectVfx = {
-                  cardId: def.id,
-                  owner: targetOwner,
-                  lane: targetLane,
-                };
-              }
-
-              const impactDelay = (() => {
-                if (targetLane === undefined) return 0;
-                if (def.id === "ult_juicio") return 500;
-                if (def.id === "cohete_fantastico") return 520;
-                if (def.id === "mordida") return 460;
-                if (def.id === "meteoro") return 440;
-                if (def.id === "descarga") return 400;
-                if (def.id === "adrenalina") return 400;
-                if (def.id === "chispa_precisa") return 340;
-                return 0;
-              })();
-
-              // Paso 1: mostrar la mini carta del truco rival durante 0.75s
-              holdLock(820 + impactDelay);
-              playTrickPreview();
-              spawnVfx([previewVfx], 750);
-
-              // Paso 2: 0.75s después disparar la animación del truco y aplicar el estado
-              setTimeout(() => {
-                if (def.subcategory === "ENTORNO") {
-                  playEnvPlace();
-                  holdLock(1400);
-                } else if (effectVfx) {
-                  if (def.id === "apoyo_tactical_reserve") {
-                    holdLock(1050);
-                    pendingDrawDelayMsRef.current = 1000;
-                    pendingEnergyGainRef.current = { ai: 2 };
-                  }
-                  if (
-                    def.id === "adrenalina" &&
-                    targetOwner !== undefined &&
-                    targetLane !== undefined
-                  ) {
-                    const slotKey = `${targetOwner}_${targetLane}`;
-                    setBonusAttackSlots((prev) => ({
-                      ...prev,
-                      [slotKey]: targetOwner === "human" ? "up" : "down",
-                    }));
-                    setTimeout(() => {
-                      setBonusAttackSlots((prev) => {
-                        const c = { ...prev };
-                        delete c[slotKey];
-                        return c;
-                      });
-                    }, 720);
-                  }
-                  spawnVfx([effectVfx], 1200);
-                }
-
-                if (impactDelay > 0) {
-                  setTimeout(() => {
-                    if (!cancelled) setState(nextOnlineState);
-                  }, impactDelay);
-                } else if (!cancelled) {
-                  setState(nextOnlineState);
-                }
-              }, 750);
-              return;
-            }
-          }
-
-          setState(nextOnlineState);
-        }
+        const data = (await res.json()) as SyncPayload;
+        applyRemoteSync(data);
       } catch {
         // ignorar errores temporales de red
       }
@@ -1246,8 +1267,14 @@ export function GameClient() {
     const channel = supabase
       ? supabase
           .channel(`match:${onlineSession.code}`)
-          .on("broadcast", { event: "match_sync" }, () => {
-            void syncFromServer();
+          .on("broadcast", { event: "match_sync" }, (msg) => {
+            const payload = msg.payload as SyncPayload | undefined;
+            if (payload?.state) {
+              // Entrega directa por WebSocket (~50ms, sin petición GET extra)
+              applyRemoteSync(payload);
+            } else {
+              void syncFromServer();
+            }
           })
           .subscribe()
       : null;
@@ -1892,14 +1919,16 @@ export function GameClient() {
             >
               <ScrollText className="h-3.5 w-3.5 text-[#38bdf8]" />
             </button>
-            <button
-              type="button"
-              onClick={handleRematch}
-              title="Reiniciar partida"
-              className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/12 bg-white/[0.05] p-1.5 text-slate-200 transition-[background-color,transform] duration-150 hover:bg-white/[0.1] active:scale-[0.97] sm:rounded-xl"
-            >
-              <RotateCcw className="h-3.5 w-3.5 text-[#38bdf8]" />
-            </button>
+            {!onlineSession && (
+              <button
+                type="button"
+                onClick={handleRematch}
+                title="Reiniciar partida"
+                className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/12 bg-white/[0.05] p-1.5 text-slate-200 transition-[background-color,transform] duration-150 hover:bg-white/[0.1] active:scale-[0.97] sm:rounded-xl"
+              >
+                <RotateCcw className="h-3.5 w-3.5 text-[#38bdf8]" />
+              </button>
+            )}
             <button
               type="button"
               onClick={handleBackToSetup}
@@ -1963,39 +1992,44 @@ export function GameClient() {
             isHit={hitHero === "ai"}
           />
 
-          <Board
-            state={state}
-            activeCardId={activeCardId}
-            validTargets={validTargets}
-            combatAnim={combatAnim}
-            pendingMove={pendingMove}
-            pendingJuicioTarget={pendingJuicioConjuration}
-            dyingUnits={dyingUnits}
-            bouncedUnits={bouncedUnits}
-            deployingUnits={deployingUnits}
-            dashedUnits={dashedUnits}
-            bonusAttackSlots={bonusAttackSlots}
-            conjuringUnits={conjuringUnits}
-            bastionPendingOffset={bastionPendingOffset}
-            damagePopups={damagePopups}
-            activeVfx={activeVfx}
-            drawBatch={drawBatch}
-            energyBatch={energyBatch}
-            onDropPlay={handlePlayCard}
-            onSelectMoveDestination={handleSelectMoveDestination}
-            onSelectJuicioTarget={handleSelectJuicioTarget}
-            onInspectUnit={(unit, effectiveAttack, effectiveHealth) =>
-              setInspected({
-                kind: "UNIT",
-                unit,
-                effectiveAttack,
-                effectiveHealth,
-              })
-            }
-            onInspectEnvironment={(cardId, ownerLabel) =>
-              setInspected({ kind: "ENVIRONMENT", cardId, ownerLabel })
-            }
-          />
+          {/* Envoltorio sin overflow-hidden: alinea cada overlay exactamente en tu mitad / mitad del rival del tablero y deja volar las cartas por encima de la cinta y la mano */}
+          <div className="relative z-30 flex min-h-0 min-w-0 flex-1 flex-col">
+            <Board
+              state={state}
+              activeCardId={activeCardId}
+              validTargets={validTargets}
+              combatAnim={combatAnim}
+              pendingMove={pendingMove}
+              pendingJuicioTarget={pendingJuicioConjuration}
+              dyingUnits={dyingUnits}
+              bouncedUnits={bouncedUnits}
+              deployingUnits={deployingUnits}
+              dashedUnits={dashedUnits}
+              bonusAttackSlots={bonusAttackSlots}
+              conjuringUnits={conjuringUnits}
+              bastionPendingOffset={bastionPendingOffset}
+              damagePopups={damagePopups}
+              activeVfx={activeVfx}
+              drawBatch={drawBatch}
+              energyBatch={energyBatch}
+              onDropPlay={handlePlayCard}
+              onSelectMoveDestination={handleSelectMoveDestination}
+              onSelectJuicioTarget={handleSelectJuicioTarget}
+              onInspectUnit={(unit, effectiveAttack, effectiveHealth) =>
+                setInspected({
+                  kind: "UNIT",
+                  unit,
+                  effectiveAttack,
+                  effectiveHealth,
+                })
+              }
+              onInspectEnvironment={(cardId, ownerLabel) =>
+                setInspected({ kind: "ENVIRONMENT", cardId, ownerLabel })
+              }
+            />
+            {drawBatch && <DrawOverlay batch={drawBatch} />}
+            {energyBatch && <EnergyGainOverlay batch={energyBatch} />}
+          </div>
 
           <HealthBar
             player={state.players.human}
@@ -2301,17 +2335,23 @@ export function GameClient() {
                       : "Tu vida llegó a 0 HP."}
               </p>
               <div className="mt-5 flex gap-2">
+                {!onlineSession && (
+                  <button
+                    type="button"
+                    onClick={handleRematch}
+                    className="btn-cosmic flex-1 cursor-pointer rounded-xl py-2.5 font-display text-xs font-extrabold uppercase tracking-wider"
+                  >
+                    Revancha
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={handleRematch}
-                  className="btn-cosmic flex-1 cursor-pointer rounded-xl py-2.5 font-display text-xs font-extrabold uppercase tracking-wider"
-                >
-                  Revancha
-                </button>
-                <button
-                  type="button"
-                  onClick={handleBackToSetup}
-                  className="flex-1 cursor-pointer rounded-xl border border-white/15 bg-white/[0.06] py-2.5 font-display text-xs font-bold uppercase tracking-wider text-slate-200 transition hover:bg-white/[0.12]"
+                  onClick={handleConfirmLeave}
+                  className={`flex-1 cursor-pointer rounded-xl py-2.5 font-display text-xs font-bold uppercase tracking-wider transition ${
+                    onlineSession
+                      ? "btn-cosmic font-extrabold"
+                      : "border border-white/15 bg-white/[0.06] text-slate-200 hover:bg-white/[0.12]"
+                  }`}
                 >
                   Inicio
                 </button>
